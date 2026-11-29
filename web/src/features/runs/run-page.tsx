@@ -154,7 +154,7 @@ function RunView({ run, showApprovePanel }: { run: Run; showApprovePanel: boolea
             {run.state === "draft" && " Then recalculate."}
           </EmptyState>
         ) : (
-          <ItemsTable items={run.items} />
+          <ItemsTable items={run.items} fixMistakeLinks={run.state === "paid"} />
         )}
       </section>
 
