@@ -1,11 +1,13 @@
-"""B-09: transactional, repeatable fake scenes and bounded development PDF cleanup.
+"""B-09/B-10: repeatable scenes, real paid history/PDFs and bounded dev cleanup.
 
 Database-reset tests use conftest's rollback-only forte_test transaction, never the
 local development DB. No test invokes the CLI against the user's development data.
 """
 
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from time import perf_counter
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +27,7 @@ from app.models import (
     Compensation,
     Employee,
     Membership,
+    MockPayout,
     Notification,
     PayPeriod,
     PayrollItem,
@@ -33,13 +36,14 @@ from app.models import (
     TimeEntry,
     Timesheet,
     User,
+    WebhookEvent,
 )
 from app.models.enums import BankOwnerType, MembershipStatus, Role, RunState, TimesheetStatus
-from app.payroll.state_machine import transition
-from app.payroll.states import RunAction
-from app.seed import scenes
+from app.seed import history, scenes
 from app.seed.__main__ import main
+from app.seed.history import store_seed_pdfs
 from app.seed.scenes import cleanup_seed_objects, demo_pay_date, format_summary, seed_scene
+from app.services.pay_periods import calculate_cutoff
 from app.services.readiness import readiness
 from app.services.timesheets import approved_minutes, open_period
 from tests import factories as f
@@ -48,8 +52,16 @@ NOW = datetime(2026, 11, 28, 18, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
-def frozen(monkeypatch):
+def frozen(monkeypatch, request):
     monkeypatch.setattr(clock, "now", lambda: NOW)
+
+    # CLI PDF work must join the rollback-only test DB, never open a real dev session.
+    def sessions():
+        db = request.getfixturevalue("db")
+        db.flush()
+        return Session(bind=db.connection(), join_transaction_mode="create_savepoint")
+
+    monkeypatch.setattr("app.paystubs.pdf_store.SessionLocal", sessions)
 
 
 def count(db, model):
@@ -119,12 +131,16 @@ def test_roster_pay_readiness_hours_and_funding(db):
     assert count(db, Notification) == 2
 
 
-def test_previous_run_unpaid_current_period_open_and_devon_golden_amount(db):
+def test_previous_run_paid_current_period_open_and_devon_golden_amount(db):
     data = seed_scene(db, "demo").data
     assert data.previous_period.pay_date == data.current_period.pay_date - timedelta(days=14)
-    assert data.previous_run.state == RunState.SUBMITTED
+    assert data.previous_run.state == RunState.PAID
+    assert data.previous_period.cutoff_at == calculate_cutoff(data.previous_period.pay_date, 2)
     assert count(db, PayrollRun) == 1
-    assert count(db, Paystub) == 0
+    assert count(db, Paystub) == 6
+    assert count(db, MockPayout) == count(db, WebhookEvent) == 1
+    assert data.previous_run.submitted_by_membership_id == data.members["ana@larkspur.example"].id
+    assert data.previous_run.approved_by_membership_id == data.members["isabel@larkspur.example"].id
     assert open_period(db, data.company.id, clock.today_pacific()).id == data.current_period.id
     devon = data.employees["devon@larkspur.example"]
     assert approved_minutes(db, devon.id, data.current_period.id) == 4800
@@ -135,12 +151,10 @@ def test_previous_run_unpaid_current_period_open_and_devon_golden_amount(db):
     ).one()
     assert previous_item.gross_cents == 196000
     assert previous_item.net_cents == 147098
-    assert (
-        db.scalars(select(AuditLog).where(AuditLog.action == "run.transitioned"))
-        .one()
-        .after["action"]
-        == "submit"
-    )
+    assert {
+        entry.after["action"]
+        for entry in db.scalars(select(AuditLog).where(AuditLog.action == "run.transitioned"))
+    } == {"submit", "approve", "start_processing", "mark_paid"}
 
 
 @pytest.mark.parametrize("offset", range(7))
@@ -227,8 +241,8 @@ def test_failed_seed_rolls_back_truncate_and_restores_old_data(db, monkeypatch):
 
 def test_unknown_scene_does_not_reset_data(db):
     f.make_company(db)
-    with pytest.raises(ValueError, match="B-10"):
-        seed_scene(db, "demo_paid")
+    with pytest.raises(ValueError, match="Choose"):
+        seed_scene(db, "unknown")
     assert count(db, Company) == 1
 
 
@@ -273,25 +287,7 @@ def test_cli_summary_and_transaction_entry_point(db, monkeypatch, capsys):
 
 def test_reset_collects_pdf_keys_and_cleanup_removes_only_referenced_objects(db, monkeypatch):
     data = seed_scene(db, "demo").data
-    # Create a legitimate paid test record through the state machine; B-09 itself
-    # never pays a run. This represents a local PDF from a prior developer session.
-    data.previous_period.cutoff_at = NOW + timedelta(hours=3)
-    db.flush()
-    actor = f.actor_for(db, data.members["isabel@larkspur.example"])
-    transition(db, data.previous_run.id, RunAction.APPROVE, actor=actor)
-    transition(db, data.previous_run.id, RunAction.START_PROCESSING, actor=None)
-    transition(db, data.previous_run.id, RunAction.MARK_PAID, actor=None)
-    item = db.scalars(select(PayrollItem).where(PayrollItem.run_id == data.previous_run.id)).first()
-    stub = Paystub(
-        company_id=data.company.id,
-        payroll_item_id=item.id,
-        employee_id=item.employee_id,
-        run_id=data.previous_run.id,
-        pay_date=data.previous_run.pay_date,
-        issued_at=NOW,
-    )
-    db.add(stub)
-    db.flush()
+    stub = db.scalars(select(Paystub).where(Paystub.run_id == data.previous_run.id)).first()
     key = paystub_object_key(data.company.id, stub.id)
     stub.pdf_object_key = key
     db.flush()
@@ -369,3 +365,226 @@ def test_cli_distinguishes_post_commit_storage_failure(db, monkeypatch, capsys):
     assert main(["empty"]) == 1
     assert count(db, Company) == 0
     assert "Scene committed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("scene,expected_stubs", [("demo", 6), ("demo_paid", 14)])
+def test_paid_scenes_totals_pdf_integrity_and_repeated_reset(db, storage, scene, expected_stubs):
+    import hashlib
+
+    from app.payroll.builder import employee_taxes_cents, employer_taxes_cents
+
+    def sessions():
+        return Session(bind=db.connection(), join_transaction_mode="create_savepoint")
+
+    previous_keys = set()
+    for _attempt in range(2):
+        started = perf_counter()
+        result = seed_scene(db, scene)
+        assert set(result.old_pdf_keys) == previous_keys
+        storage.reset_seed_objects(result.old_pdf_keys)
+        assert store_seed_pdfs(result, session_factory=sessions, storage=storage) == expected_stubs
+        db.expire_all()
+        assert perf_counter() - started < 10
+        assert count(db, PayrollRun) == (1 if scene == "demo" else 2)
+        assert count(db, Paystub) == expected_stubs
+        for run in db.scalars(select(PayrollRun)):
+            assert run.state == RunState.PAID
+            items = list(db.scalars(select(PayrollItem).where(PayrollItem.run_id == run.id)))
+            assert run.total_gross_cents == sum(i.gross_cents for i in items)
+            assert run.total_net_cents == sum(i.net_cents for i in items)
+            assert run.total_deductions_cents == sum(i.deductions_cents for i in items)
+            assert run.total_company_cost_cents == sum(i.employer_cost_cents for i in items)
+            assert run.total_employee_taxes_cents == sum(employee_taxes_cents(i) for i in items)
+            assert run.total_employer_taxes_cents == sum(employer_taxes_cents(i) for i in items)
+            payout = db.scalars(select(MockPayout).where(MockPayout.run_id == run.id)).one()
+            assert payout.status.value == "paid" and payout.amount_cents == run.total_net_cents
+            assert payout.provider_payout_id == run.provider_payout_id
+            assert payout.callback_sent_at == NOW
+        previous_keys = set()
+        for stub in db.scalars(select(Paystub)):
+            assert stub.pdf_object_key and stub.pdf_version_id and stub.pdf_rendered_at == NOW
+            pdf = storage.get_object(stub.pdf_object_key)
+            assert pdf.startswith(b"%PDF-")
+            assert hashlib.sha256(pdf).hexdigest() == stub.pdf_sha256
+            previous_keys.add(stub.pdf_object_key)
+        assert set(storage.objects) == previous_keys
+        assert store_seed_pdfs(result, session_factory=sessions, storage=storage) == 0
+        assert all(len(versions) == 1 for versions in storage.objects.values())
+
+
+def test_tomas_previous_stub_is_short_six_and_half_hours(db):
+    data = seed_scene(db, "demo").data
+    tomas = data.employees["tomas@larkspur.example"]
+    item = db.scalars(
+        select(PayrollItem).where(
+            PayrollItem.run_id == data.previous_run.id, PayrollItem.employee_id == tomas.id
+        )
+    ).one()
+    assert item.minutes == 80 * 60 - 390
+    assert item.gross_cents == 161700
+    assert db.scalars(select(Paystub).where(Paystub.payroll_item_id == item.id)).one()
+    sheets = list(
+        db.scalars(select(Timesheet).where(Timesheet.pay_period_id == data.previous_period.id))
+    )
+    assert len(sheets) == 3 and all(s.status == TimesheetStatus.LOCKED for s in sheets)
+
+
+def test_recovery_has_rosa_pdf_and_preserves_previous_history(db, client, as_actor, storage):
+    result = seed_scene(db, "demo_paid")
+    assert store_seed_pdfs(result, storage=storage) == 14
+    data = result.data
+    assert data.current_run.state == RunState.PAID
+    assert data.current_period.cutoff_at == NOW + timedelta(hours=3)
+    assert data.previous_period.cutoff_at == calculate_cutoff(data.previous_period.pay_date, 2)
+    assert "recovery at Act 6" in format_summary(result)
+    for name in ("rosa", "sam"):
+        employee = data.employees[f"{name}@larkspur.example"]
+        assert data.members[employee.email].status == MembershipStatus.ACTIVE
+        assert readiness(db, employee, clock.today_pacific()).ready
+        item = db.scalars(
+            select(PayrollItem).where(
+                PayrollItem.run_id == data.current_run.id, PayrollItem.employee_id == employee.id
+            )
+        ).one()
+        if name == "rosa":
+            assert item.minutes == 3 * 8 * 60 and item.gross_cents == 50400
+            as_actor(data.members[employee.email])
+            response = client.get(f"/api/me/paystubs/{item.id}/pdf/file")
+            assert response.status_code == 200 and response.content.startswith(b"%PDF-")
+    for sheet in db.scalars(select(Timesheet)):
+        assert sheet.status == TimesheetStatus.LOCKED
+
+
+def test_historical_exception_restores_cutoff_when_real_approval_rejects(db):
+    from app.errors import Conflict
+
+    data = scenes.build_demo(db)
+    original = data.previous_period.cutoff_at
+    ana = replace(f.actor_for(db, data.members["ana@larkspur.example"]), role=Role.ADMIN)
+    with pytest.raises(Conflict) as exc:
+        history.pay_seed_run(db, data.previous_run, data.previous_period, ana)
+    assert exc.value.code == "separation_of_duties"
+    assert data.previous_period.cutoff_at == original
+    assert data.previous_run.state == RunState.SUBMITTED
+    db.flush()
+    db.refresh(data.previous_period)
+    assert data.previous_period.cutoff_at == original
+
+
+def test_payment_failure_rolls_back_entire_seed_including_provider_commits(db, monkeypatch):
+    old = f.make_company(db, "Keep on failure")
+    old_id = old.id
+
+    def fail_event(*args):
+        raise RuntimeError("test paid handler failure")
+
+    monkeypatch.setattr(history, "apply_payout_event", fail_event)
+    with pytest.raises(RuntimeError, match="paid handler failure"):
+        with Session(bind=db.connection(), join_transaction_mode="create_savepoint") as session:
+            with session.begin():
+                seed_scene(session, "demo")
+    db.expire_all()
+    assert db.get(Company, old_id).legal_name == "Keep on failure"
+    assert count(db, Company) == 1
+    assert count(db, MockPayout) == count(db, Paystub) == count(db, WebhookEvent) == 0
+
+
+@pytest.mark.parametrize("scene,expected", [("demo", 6), ("demo_paid", 14)])
+def test_cli_stores_pdfs_after_paid_commit(db, monkeypatch, capsys, scene, expected):
+    committed = False
+
+    @contextmanager
+    def transaction():
+        nonlocal committed
+        with Session(
+            bind=db.connection(), join_transaction_mode="create_savepoint", expire_on_commit=False
+        ) as session:
+            with session.begin():
+                yield session
+        committed = True
+
+    original = store_seed_pdfs
+
+    def store(result):
+        assert committed
+        return original(result)
+
+    monkeypatch.setattr("app.db.SessionLocal", SimpleNamespace(begin=transaction))
+    monkeypatch.setattr("app.seed.__main__.store_seed_pdfs", store)
+    assert main([scene]) == 0
+    db.expire_all()
+    assert count(db, Paystub) == expected
+    assert all(stub.pdf_object_key for stub in db.scalars(select(Paystub)))
+    assert f"Stored {expected} paystub PDF(s)." in capsys.readouterr().out
+
+
+def test_pdf_failure_retains_paid_and_can_backfill(db, monkeypatch, capsys):
+    from app.paystubs.pdf_store import store_missing_pdfs
+
+    @contextmanager
+    def transaction():
+        with Session(
+            bind=db.connection(), join_transaction_mode="create_savepoint", expire_on_commit=False
+        ) as session:
+            with session.begin():
+                yield session
+
+    class DownStorage(MemoryStorage):
+        def put_object(self, *args):
+            raise StorageError("storage unavailable")
+
+    monkeypatch.setattr("app.db.SessionLocal", SimpleNamespace(begin=transaction))
+    monkeypatch.setattr("app.paystubs.pdf_store.get_storage", lambda: DownStorage())
+    assert main(["demo"]) == 1
+    db.expire_all()
+    assert count(db, Paystub) == 6
+    assert db.scalars(select(PayrollRun)).one().state == RunState.PAID
+    assert all(stub.pdf_object_key is None for stub in db.scalars(select(Paystub)))
+    assert "Paid runs are retained" in capsys.readouterr().err
+    recovered = store_missing_pdfs(storage=MemoryStorage())
+    assert len(recovered.stored) == 6 and not recovered.failed
+
+
+def test_history_entry_points_refuse_production_without_access(monkeypatch):
+    monkeypatch.setattr(scenes, "get_settings", lambda: SimpleNamespace(is_prod=True))
+    with pytest.raises(RuntimeError, match="production"):
+        history.pay_seed_run(None, None, None, None)
+    with pytest.raises(RuntimeError, match="production"):
+        history.prepare_recovery_people(None, None)
+    with pytest.raises(RuntimeError, match="production"):
+        history.store_seed_pdfs(None)
+
+
+@pytest.mark.parametrize("scene,expected", [("demo", 6), ("demo_paid", 14)])
+def test_scene_real_minio_pdfs_and_elapsed_time_when_available(db, scene, expected):
+    import os
+
+    import httpx
+
+    if os.environ.get("CI") == "true":
+        pytest.skip("Local MinIO check")
+    try:
+        up = httpx.get("http://localhost:9100/minio/health/live", timeout=1).status_code == 200
+    except httpx.HTTPError:
+        up = False
+    if not up:
+        pytest.skip("Needs local MinIO")
+    storage = S3Storage(Settings(storage_backend="s3"))
+
+    def sessions():
+        return Session(bind=db.connection(), join_transaction_mode="create_savepoint")
+
+    started = perf_counter()
+    result = seed_scene(db, scene)
+    stubs = list(db.scalars(select(Paystub)))
+    keys = [paystub_object_key(s.company_id, s.id) for s in stubs]
+    try:
+        assert store_seed_pdfs(result, session_factory=sessions, storage=storage) == expected
+        elapsed = perf_counter() - started
+        assert elapsed < 10
+        db.expire_all()
+        for stub in stubs:
+            assert stub.pdf_object_key and stub.pdf_version_id
+            assert storage.get_object(stub.pdf_object_key).startswith(b"%PDF-")
+    finally:
+        storage.reset_seed_objects(keys)  # only random paystub ids from this test
