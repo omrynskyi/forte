@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { EmployeeHome } from "@/features/home/employee-home";
 
 export const metadata = { title: "Home" };
 
 export default function EmployeeMePage() {
-  return <TaskPlaceholder task="D-02" title="Home" design="Emp-Home" />;
+  return <EmployeeHome />;
 }
