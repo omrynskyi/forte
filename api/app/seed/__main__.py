@@ -6,7 +6,7 @@ demo works on any day. The people and numbers are in docs/DEMO.md#seed-data.
 
   empty      schema only.
   demo       (B-09) Larkspur Bakery: Admin Isabel Moreno, PM Ana Lindqvist, funding account,
-             biweekly schedule, 5 onboarded employees + 2 invited-not-onboarded (Rosa, Sam).
+             biweekly schedule, 6 onboarded employees + 2 invited-not-onboarded (Rosa, Sam).
              Current period: pay date = the first Friday >= today + 3 days; cutoff_at = now + 3h
              (so the countdown is live on stage). Hours logged for Devon (approved), Tomas (open),
              Jun (approved). (B-10 adds:) the PREVIOUS period's regular run already PAID, with
@@ -18,7 +18,53 @@ Build data through the real services (builder, state machine, paid handler, PDF 
 inserts for runs, so seeded runs obey the same rules as live ones. Never call this in prod.
 """
 
-from app.errors import todo
+import argparse
+import sys
+from collections.abc import Sequence
+
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.adapters.storage import StorageError
+from app.seed.scenes import cleanup_seed_objects, format_summary, guard_seed_environment, seed_scene
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Reset fake local data and load a demo scene (never production)."
+    )
+    parser.add_argument(
+        "scene", choices=("empty", "demo"), help="demo_paid/paid history belongs to B-10"
+    )
+    args = parser.parse_args(argv)
+    try:
+        guard_seed_environment()
+    except RuntimeError as exc:
+        parser.error(str(exc))
+    # Validate the environment before opening a session or touching storage.
+    from app.db import SessionLocal
+
+    try:
+        with SessionLocal.begin() as db:
+            result = seed_scene(db, args.scene)
+    except (SQLAlchemyError, RuntimeError, OSError) as exc:
+        print(
+            f"Seed failed ({type(exc).__name__}). Check database, email and storage services.",
+            file=sys.stderr,
+        )
+        return 1
+    # Object storage is external: only purge old referenced PDFs after the DB reset commits.
+    try:
+        cleanup_seed_objects(result.old_pdf_keys)
+    except (StorageError, OSError) as exc:
+        print(
+            f"Scene committed, but old PDF cleanup failed ({type(exc).__name__}). "
+            f"Retry cleanup for keys: {result.old_pdf_keys}",
+            file=sys.stderr,
+        )
+        return 1
+    print(format_summary(result))
+    return 0
+
 
 if __name__ == "__main__":
-    todo("B-09")
+    raise SystemExit(main())

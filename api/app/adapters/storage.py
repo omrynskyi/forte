@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from urllib.parse import quote
 
-from app.config import Settings
+from app.config import Settings, get_settings
 
 PAYSTUB_CONTENT_TYPE = "application/pdf"
 
@@ -44,6 +44,10 @@ class StorageError(Exception):
 
 
 class StorageAdapter(Protocol):
+    def reset_seed_objects(self, keys: list[str]) -> None:
+        """Seed CLI only: purge specified fake-data PDFs, including versions; refuse prod."""
+        ...
+
     def put_object(self, key: str, data: bytes, content_type: str) -> StoredObject: ...
 
     def get_object(self, key: str) -> bytes:
@@ -70,6 +74,12 @@ class MemoryStorage:
     def __init__(self, bucket: str = "forte-paystubs") -> None:
         self.bucket = bucket
         self.objects: dict[str, list[tuple[bytes, str]]] = {}
+
+    def reset_seed_objects(self, keys: list[str]) -> None:
+        if get_settings().is_prod:
+            raise StorageError("Seed object cleanup is disabled in production.")
+        for key in keys:
+            self.objects.pop(key, None)
 
     def put_object(self, key: str, data: bytes, content_type: str) -> StoredObject:
         versions = self.objects.setdefault(key, [])
@@ -105,6 +115,7 @@ class S3Storage:
             "config": cfg,
         }
         self.bucket = settings.s3_bucket
+        self._seed_reset_allowed = not settings.is_prod
         # Talks to storage (server-to-server).
         self._client = boto3.client("s3", endpoint_url=settings.s3_endpoint or None, **common)
         # Only signs URLs; never makes a network call. Must be the host the BROWSER uses.
@@ -113,6 +124,32 @@ class S3Storage:
             endpoint_url=(settings.s3_public_endpoint or settings.s3_endpoint) or None,
             **common,
         )
+
+    def reset_seed_objects(self, keys: list[str]) -> None:
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        if not self._seed_reset_allowed:
+            raise StorageError("Seed object cleanup is disabled in production.")
+        try:
+            for key in sorted(set(keys)):
+                # Prefix listing can include other keys: delete only exact matches.
+                pages = self._client.get_paginator("list_object_versions").paginate(
+                    Bucket=self.bucket, Prefix=key
+                )
+                versions = [
+                    {"Key": item["Key"], "VersionId": item["VersionId"]}
+                    for page in pages
+                    for item in page.get("Versions", []) + page.get("DeleteMarkers", [])
+                    if item["Key"] == key
+                ]
+                for start in range(0, len(versions), 1000):
+                    result = self._client.delete_objects(
+                        Bucket=self.bucket, Delete={"Objects": versions[start : start + 1000]}
+                    )
+                    if result.get("Errors"):
+                        raise StorageError("Some seed PDF versions could not be removed.")
+        except (BotoCoreError, ClientError) as exc:
+            raise StorageError(str(exc)) from exc
 
     def put_object(self, key: str, data: bytes, content_type: str) -> StoredObject:
         from botocore.exceptions import BotoCoreError, ClientError
