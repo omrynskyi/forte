@@ -1,5 +1,22 @@
-// Task D-02. Employee shell: phone-first, bottom tab bar (Home, Hours, Paystubs, Account); see docs/design/screens/Emp-Home.dc.html. Former employees get no tab bar.
-// Guard: useMe(); if the user doesn't belong here, router.replace(homePathFor(me)).
+import { Suspense } from "react";
+
+import { EmployeeShell } from "@/components/shell/employee-shell";
+import { LoadingState } from "@/components/ui";
+
+// Task D-02. Phone-first frame, guard and bottom tab bar live in the shell (client component).
+// usePathname() is runtime data, so the shell sits inside a Suspense boundary (Cache Components).
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-paper text-ink">{children}</div>;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-dvh bg-paper text-ink">
+          <div className="mx-auto max-w-[480px]">
+            <LoadingState label="Loading your pay" />
+          </div>
+        </div>
+      }
+    >
+      <EmployeeShell>{children}</EmployeeShell>
+    </Suspense>
+  );
 }
