@@ -6,9 +6,11 @@ from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app import clock
-from app.adapters import get_tax_provider
+from app.adapters import get_payments_provider, get_tax_provider
+from app.adapters.mock.payments import MockPaymentsProvider
 from app.adapters.mock.tax import MockTaxProvider
 from app.adapters.tax import TaxProviderError
 from app.main import app
@@ -308,7 +310,16 @@ def status_of(client, correction_id):
     return row["status"]
 
 
-def test_status_follows_the_run(client, db, scene, as_actor):
+def test_status_follows_the_run(client, db, scene, as_actor, monkeypatch):
+    # Since A-05, approve hands the run to payments (APPROVED -> PROCESSING) in the same request.
+    # Use the real mock with the test's connection and no webhook delivery; mark it paid by hand.
+    def session_factory() -> Session:
+        return Session(bind=db.connection(), join_transaction_mode="create_savepoint")
+
+    mock = MockPaymentsProvider(
+        session_factory=session_factory, dispatch=lambda body, sig: None, delay_seconds=0
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_payments_provider, lambda: mock)
     created = client.post("/api/corrections", json=body(scene.original_item.id)).json()
     run_id = created["correction_run_id"]
     assert status_of(client, created["id"]) == "opened"
@@ -320,11 +331,10 @@ def test_status_follows_the_run(client, db, scene, as_actor):
     as_actor(scene.admin)
     r = client.post(f"/api/runs/{run_id}/approve", json={})
     assert r.status_code == 200, r.text
+    assert r.json()["state"] == "processing"
     assert status_of(client, created["id"]) == "approved"
 
-    # Since A-05, approve also starts processing (still shown as "approved"); the payments
-    # webhook then marks it paid. Drive that system transition directly here.
-    assert status_of(client, created["id"]) == "approved"
+    # The payments webhook (A-05) drives MARK_PAID; do it directly here.
     transition(db, uuid.UUID(run_id), RunAction.MARK_PAID, actor=None)
     db.flush()
     assert status_of(client, created["id"]) == "paid"

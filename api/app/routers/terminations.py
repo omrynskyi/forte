@@ -11,6 +11,7 @@
     voluntary_without_notice   -> end_date + 3 calendar days (72 hours)
 - The membership flips to FORMER when the final run reaches PAID (hook in A-05's paid handler).
 - 409 "already_terminated" if status is TERMINATED.
+Thin layer over app/payroll/final_pay.py, which holds the rules and error codes.
 """
 
 import uuid
@@ -22,7 +23,7 @@ from app.adapters import get_tax_provider
 from app.adapters.tax import TaxProvider
 from app.auth.deps import Actor, require_staff
 from app.db import get_db
-from app.errors import todo
+from app.payroll import final_pay
 from app.schemas.employees import TerminateIn, TerminateOut
 
 router = APIRouter(prefix="/api/employees", tags=["employees"])
@@ -36,4 +37,4 @@ def terminate_employee(
     db: Session = Depends(get_db),
     tax: TaxProvider = Depends(get_tax_provider),
 ):
-    todo("A-08")
+    return final_pay.terminate(db, actor, tax, employee_id, body)
