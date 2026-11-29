@@ -4,7 +4,10 @@
  * "Preview" table in Mgr-Run. Amounts are integer cents from the API, formatted with formatCents.
  * The caller's own row gets "(you)" from `is_caller`, so an Admin can see their own pay is in it.
  */
+import Link from "next/link";
+
 import { Table, type TableColumn } from "@/components/ui";
+import { canCorrectItem, correctionNewHref } from "@/features/corrections/helpers";
 import type { Schemas } from "@/lib/api/client";
 import { formatCents, formatHours } from "@/lib/money";
 
@@ -32,12 +35,33 @@ const COLUMNS: Array<TableColumn<Item>> = [
   { key: "net", header: "Take home", numeric: true, cell: (i) => formatCents(i.net_cents) },
 ];
 
-export function ItemsTable({ items, caption = "Pay for each employee in this run" }: { items: Item[]; caption?: string }) {
+// C-10: on a PAID run, hourly rows (not the caller's own) link to the correction form.
+const FIX_COLUMN: TableColumn<Item> = {
+  key: "fix",
+  header: "Mistake?",
+  cell: (i) =>
+    canCorrectItem(i) ? (
+      <Link href={correctionNewHref(i.id)} className="underline underline-offset-3 hover:decoration-2">
+        Fix a mistake<span className="sr-only"> for {i.employee_name}</span>
+      </Link>
+    ) : null,
+};
+
+export function ItemsTable({
+  items,
+  caption = "Pay for each employee in this run",
+  fixMistakeLinks = false,
+}: {
+  items: Item[];
+  caption?: string;
+  /** Add a "Fix a mistake" link per eligible row. Pass it only for PAID runs. */
+  fixMistakeLinks?: boolean;
+}) {
   const t = sumItems(items);
   return (
     <Table
       caption={caption}
-      columns={COLUMNS}
+      columns={fixMistakeLinks ? [...COLUMNS, FIX_COLUMN] : COLUMNS}
       rows={items}
       rowKey={(i) => i.id}
       total={{
