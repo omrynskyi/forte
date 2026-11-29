@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { AdminHome } from "@/features/dashboard/dashboard-view";
 
 export const metadata = { title: "Admin home" };
 
 export default function StaffAdminPage() {
-  return <TaskPlaceholder task="C-03" title="Admin home" design="Admin-Home" />;
+  return <AdminHome />;
 }
