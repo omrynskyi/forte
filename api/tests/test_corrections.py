@@ -322,8 +322,8 @@ def test_status_follows_the_run(client, db, scene, as_actor):
     assert r.status_code == 200, r.text
     assert status_of(client, created["id"]) == "approved"
 
-    # Payments (A-05) drives these system transitions; do it directly here.
-    transition(db, uuid.UUID(run_id), RunAction.START_PROCESSING, actor=None)
+    # Since A-05, approve also starts processing (still shown as "approved"); the payments
+    # webhook then marks it paid. Drive that system transition directly here.
     assert status_of(client, created["id"]) == "approved"
     transition(db, uuid.UUID(run_id), RunAction.MARK_PAID, actor=None)
     db.flush()
