@@ -9,9 +9,10 @@ demo works on any day. The people and numbers are in docs/DEMO.md#seed-data.
              biweekly schedule, 6 onboarded employees + 2 invited-not-onboarded (Rosa, Sam).
              Current period: pay date = the first Friday >= today + 3 days; cutoff_at = now + 3h
              (so the countdown is live on stage). Hours logged for Devon (approved), Tomas (open),
-             Jun (approved). (B-10 adds:) the PREVIOUS period's regular run already PAID, with
+             Jun (approved). The PREVIOUS period's regular run is already PAID, with
              paystubs and stored PDFs, so corrections and history have something to show.
-  demo_paid  (B-10) `demo` + the current run created, submitted, approved and PAID. Recovery
+  demo_paid  `demo` + Rosa/Sam onboarded, Rosa's 3 shifts and Tomas's hours approved,
+             and the current run created, submitted, approved and PAID. Recovery
              checkpoint: if the live run fails on stage, load this and continue at Act 6.
 
 Build data through the real services (builder, state machine, paid handler, PDF store), not raw
@@ -25,6 +26,7 @@ from collections.abc import Sequence
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters.storage import StorageError
+from app.seed.history import store_seed_pdfs
 from app.seed.scenes import cleanup_seed_objects, format_summary, guard_seed_environment, seed_scene
 
 
@@ -33,7 +35,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Reset fake local data and load a demo scene (never production)."
     )
     parser.add_argument(
-        "scene", choices=("empty", "demo"), help="demo_paid/paid history belongs to B-10"
+        "scene", choices=("empty", "demo", "demo_paid"), help="Fake demo starting point"
     )
     args = parser.parse_args(argv)
     try:
@@ -53,6 +55,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 1
     # Object storage is external: only purge old referenced PDFs after the DB reset commits.
+    failed = False
     try:
         cleanup_seed_objects(result.old_pdf_keys)
     except (StorageError, OSError) as exc:
@@ -61,8 +64,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"Retry cleanup for keys: {result.old_pdf_keys}",
             file=sys.stderr,
         )
+        failed = True
+    try:
+        stored = store_seed_pdfs(result)
+    except (RuntimeError, StorageError, OSError, SQLAlchemyError) as exc:
+        print(
+            f"Scene committed, but paystub PDF storage failed ({type(exc).__name__}). "
+            "Paid runs are retained. Retry with make paystub-pdfs.",
+            file=sys.stderr,
+        )
+        failed = True
+    if failed:
         return 1
     print(format_summary(result))
+    if result.data is not None:
+        print(f"Stored {stored} paystub PDF(s).")
     return 0
 
 

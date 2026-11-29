@@ -1,8 +1,9 @@
-"""B-09: repeatable fake demo scenes. Production is refused before any database access.
+"""B-09/B-10: repeatable fake demo scenes. Refuse production before database access.
 
 DEMO.md is the roster: nine users, eight employees (six onboarded, two invited).
-The previous run is built and SUBMITTED, never paid: this keeps open_period on the
-current period until B-10 adds paid history. No run state is assigned directly.
+The previous run is PAID through the real provider/handler; demo_paid also pays
+the current run. No run state is assigned directly. Historical approval uses the
+assignee-approved temporary deadline exception in history.py, restored before commit.
 Services do not commit. The CLI commits the reset/build transaction, then removes
 only old DB-referenced PDF keys through StorageAdapter's dev-only seed operation.
 """
@@ -93,6 +94,7 @@ class DemoData:
     previous_run: PayrollRun
     members: dict[str, Membership]
     employees: dict[str, Employee]
+    current_run: PayrollRun | None = None
 
 
 @dataclass
@@ -138,10 +140,41 @@ def cleanup_seed_objects(keys: list[str]) -> None:
 
 def seed_scene(db: Session, scene: str, *, email: EmailSender | None = None) -> SeedResult:
     guard_seed_environment()
-    if scene not in {"empty", "demo"}:
-        raise ValueError("Choose empty or demo. Paid history/demo_paid belongs to B-10.")
+    if scene not in {"empty", "demo", "demo_paid"}:
+        raise ValueError("Choose empty, demo or demo_paid.")
     keys = reset_data(db)
-    data = build_demo(db, email=email) if scene == "demo" else None
+    data = build_demo(db, email=email) if scene != "empty" else None
+    if data is not None:
+        from app.seed.history import pay_seed_run, prepare_recovery_people
+
+        ana_member = data.members["ana@larkspur.example"]
+        isabel_member = data.members["isabel@larkspur.example"]
+        ana = _actor(db.get(User, ana_member.user_id), ana_member)
+        isabel = _actor(db.get(User, isabel_member.user_id), isabel_member)
+        pay_seed_run(db, data.previous_run, data.previous_period, isabel)
+        if scene == "demo_paid":
+            prepare_recovery_people(db, data)
+            _hours(
+                db,
+                data.employees["rosa@larkspur.example"],
+                data.current_period,
+                1440,
+                ana,
+                approve=True,
+            )
+            tomas = data.employees["tomas@larkspur.example"]
+            sheet = db.scalars(
+                select(Timesheet).where(
+                    Timesheet.company_id == data.company.id,
+                    Timesheet.employee_id == tomas.id,
+                    Timesheet.pay_period_id == data.current_period.id,
+                )
+            ).one()
+            approve_timesheet(
+                sheet.id, ReviewIn(note="Recovery checkpoint hours checked"), actor=ana, db=db
+            )
+            data.current_run = _submitted_run(db, data.current_period, ana)
+            pay_seed_run(db, data.current_run, data.current_period, isabel)
     db.flush()
     return SeedResult(scene, data, keys)
 
@@ -435,26 +468,7 @@ def build_demo(db: Session, *, email: EmailSender | None = None) -> DemoData:
     db.flush()
     for name, minutes in (("devon", 4800), ("tomas", 4410), ("jun", 4800)):
         _hours(db, employees[f"{name}@larkspur.example"], previous, minutes, actor, approve=True)
-    run = PayrollRun(
-        id=_id("run", previous_payday.isoformat()),
-        company_id=company.id,
-        run_type=RunType.REGULAR,
-        pay_period_id=previous.id,
-        pay_date=previous.pay_date,
-        created_by_membership_id=actor.membership_id,
-        idempotency_key=_id("payout", previous_payday.isoformat()),
-    )
-    db.add(run)
-    db.flush()
-    build_regular_run(db, run, get_tax_provider(), clock.today_pacific(), actor=actor)
-    transition(
-        db,
-        run.id,
-        RunAction.SUBMIT,
-        actor=actor,
-        note="Unpaid previous-period placeholder; B-10 adds paid history",
-    )
-    lock_for_period(db, previous.id, actor)
+    run = _submitted_run(db, previous, actor)
     for name, minutes, approved in (
         ("devon", 4800, True),
         ("tomas", 4320, False),
@@ -469,6 +483,38 @@ def build_demo(db: Session, *, email: EmailSender | None = None) -> DemoData:
     return DemoData(company, current, previous, run, members, employees)
 
 
+def _submitted_run(db: Session, period: PayPeriod, actor: Actor) -> PayrollRun:
+    run = PayrollRun(
+        id=_id("run", period.pay_date.isoformat()),
+        company_id=actor.company_id,
+        run_type=RunType.REGULAR,
+        pay_period_id=period.id,
+        pay_date=period.pay_date,
+        created_by_membership_id=actor.membership_id,
+        idempotency_key=_id("payout", period.pay_date.isoformat()),
+    )
+    db.add(run)
+    db.flush()
+    audit.record(
+        db,
+        actor=actor,
+        action=audit.RUN_CREATED,
+        entity_type="payroll_run",
+        entity_id=run.id,
+        after={"run_type": run.run_type.value, "pay_period_id": str(period.id), "seed": True},
+    )
+    build_regular_run(db, run, get_tax_provider(), clock.today_pacific(), actor=actor)
+    transition(
+        db,
+        run.id,
+        RunAction.SUBMIT,
+        actor=actor,
+        note="Demo payroll submitted by Ana",
+    )
+    lock_for_period(db, period.id, actor)
+    return run
+
+
 def format_summary(result: SeedResult) -> str:
     if result.data is None:
         return "Scene empty: application data cleared; database schema retained."
@@ -480,8 +526,13 @@ def format_summary(result: SeedResult) -> str:
         "  ".join(value.ljust(widths[i]) for i, value in enumerate(row)) for row in rows
     )
     return (
-        f"Scene demo: {result.data.company.legal_name}\n{table}\n"
+        f"Scene {result.scene}: {result.data.company.legal_name}\n{table}\n"
         f"Current pay date: {result.data.current_period.pay_date}\n"
         f"Approval cutoff: {result.data.current_period.cutoff_at.isoformat()}\n"
-        "Previous run: submitted, unpaid (B-10 adds paid history)."
+        "Previous run: paid.\n"
+        + (
+            "Current run: paid (Rosa and Sam onboarded; recovery at Act 6)."
+            if result.data.current_run
+            else "Current run: not created; ready for the live demo."
+        )
     )
