@@ -7,13 +7,29 @@ import pytest
 from sqlalchemy import select
 
 from app import clock
-from app.adapters import get_tax_provider
+from app.adapters import get_payments_provider, get_tax_provider
+from app.adapters.payments import PayoutReceipt
 from app.adapters.tax import TaxProviderError
+from app.main import app
 from app.models import AuditLog, PayrollItem, PayrollRun, TimeEntry, Timesheet
 from app.models.enums import MembershipStatus, Role, RunState, RunType, TimesheetStatus
 from tests import factories as f
 
 NOW = datetime(2026, 12, 7, 18, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _pending_payments():
+    """A-05: approve now hands off to payments; keep this module off the real mock (own commits +
+    HTTP callback). Payout behavior itself is covered in test_payments.py."""
+
+    class _Pending:
+        def submit_payout(self, request):
+            return PayoutReceipt(provider_payout_id="po_test", status="pending")
+
+    app.dependency_overrides[get_payments_provider] = _Pending
+    yield
+    app.dependency_overrides.pop(get_payments_provider, None)
 
 
 @pytest.fixture
@@ -81,7 +97,7 @@ def test_manager_to_admin_flow(client, db, as_actor, setup):
     assert detail["items"][0]["is_caller"] is False
     approved = client.post(f"/api/runs/{run_id}/approve", json={})
     assert approved.status_code == 200
-    assert approved.json()["state"] == "approved"
+    assert approved.json()["state"] == "processing"  # A-05: approve sends the payout (D8)
     assert approved.json()["approved_by_name"] == "admin@larkspur.example"
     assert approved.json()["allowed_actions"] == []
     audits = db.scalars(select(AuditLog).where(AuditLog.entity_id == run_id)).all()
