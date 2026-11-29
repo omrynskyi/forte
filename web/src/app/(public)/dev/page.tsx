@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { DevSwitcher } from "@/features/auth/dev-switcher";
 
 export const metadata = { title: "Dev sign-in switcher" };
 
 export default function PublicDevPage() {
-  return <TaskPlaceholder task="D-01" title="Dev sign-in switcher" />;
+  return <DevSwitcher />;
 }

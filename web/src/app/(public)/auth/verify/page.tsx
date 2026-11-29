@@ -1,7 +1,14 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { Suspense } from "react";
+
+import { LoadingState } from "@/components/ui";
+import { VerifyScreen } from "@/features/auth/verify-screen";
 
 export const metadata = { title: "Signing you in" };
 
 export default function PublicAuthVerifyPage() {
-  return <TaskPlaceholder task="D-01" title="Signing you in" design="Emp-SignIn" />;
+  return (
+    <Suspense fallback={<LoadingState label="Signing you in" />}>
+      <VerifyScreen />
+    </Suspense>
+  );
 }

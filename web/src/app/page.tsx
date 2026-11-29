@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { HomeRedirect } from "@/features/auth/home-redirect";
 
-// D-01 replaces this with "signed in? go home (homePathFor), else /login".
 export default function Index() {
-  redirect("/login");
+  return <HomeRedirect />;
 }

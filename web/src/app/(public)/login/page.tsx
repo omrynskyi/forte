@@ -1,7 +1,14 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { Suspense } from "react";
+
+import { LoadingState } from "@/components/ui";
+import { LoginScreen } from "@/features/auth/login-screen";
 
 export const metadata = { title: "Sign in" };
 
 export default function PublicLoginPage() {
-  return <TaskPlaceholder task="D-01" title="Sign in" design="Main" />;
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <LoginScreen />
+    </Suspense>
+  );
 }
