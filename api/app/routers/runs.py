@@ -8,14 +8,18 @@ app/payroll/state_machine.py (A-02).
 - POST /{id}/return-to-draft: transition, then unlock_for_period.
 - POST /{id}/cancel: transition (Admin); unlock_for_period if it was SUBMITTED.
 - POST /{id}/approve: transition APPROVE, then hand off to payments (A-05's
-  `payroll.payouts.start_processing(db, run, payments)`) in the same request.
-- POST /{id}/retry: FAILED -> PROCESSING with the SAME idempotency key (A-05).
+  `payroll.payouts.start_processing(db, run, payments)`) in the same request. If the provider is
+  down the run stays APPROVED (the APPROVE is still committed) and the response is 503
+  `payments_unavailable`; POSTing approve again on that APPROVED run re-sends the payout.
+- POST /{id}/retry: FAILED -> PROCESSING with the SAME idempotency key (A-05). Provider down ->
+  stays FAILED, 503 `payments_unavailable`.
 - Every response is a RunDetail with allowed_actions filtered for the caller's role.
 """
 
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,6 +33,7 @@ from app.db import get_db
 from app.errors import Conflict, todo
 from app.models import PayPeriod, PayrollRun
 from app.models.enums import RunState, RunType
+from app.payroll import payouts
 from app.payroll.builder import build_regular_run
 from app.payroll.serializers import build_run_detail, build_run_summary
 from app.payroll.state_machine import transition
@@ -176,8 +181,20 @@ def approve_run(
     db: Session = Depends(get_db),
     payments: PaymentsProvider = Depends(get_payments_provider),
 ):
-    run = transition(db, run_id, RunAction.APPROVE, actor=actor, note=body.note)
-    # A-05: start_processing(db, run, payments)
+    run = get_scoped(db, PayrollRun, run_id, actor)
+    if run.state == RunState.APPROVED:
+        # Approve-retry after a provider outage (NFR-14): the approval already stands.
+        if actor.membership_id == run.submitted_by_membership_id:
+            raise Conflict(
+                "You submitted this run, so a different Admin has to approve it.",
+                code="separation_of_duties",
+            )
+    else:
+        run = transition(db, run_id, RunAction.APPROVE, actor=actor, note=body.note)
+    try:
+        run = payouts.start_processing(db, run, payments)
+    except payouts.PaymentsUnavailable as exc:
+        return _payments_unavailable(exc)
     return build_run_detail(db, run, actor)
 
 
@@ -189,4 +206,18 @@ def retry_run(
     db: Session = Depends(get_db),
     payments: PaymentsProvider = Depends(get_payments_provider),
 ):
-    todo("A-05")
+    run = get_scoped(db, PayrollRun, run_id, actor)
+    try:
+        run = payouts.retry(db, run, payments, actor, body.note)
+    except payouts.PaymentsUnavailable as exc:
+        return _payments_unavailable(exc)
+    return build_run_detail(db, run, actor)
+
+
+def _payments_unavailable(exc: payouts.PaymentsUnavailable) -> JSONResponse:
+    """A response, not a raise: get_db must still commit what happened before the provider call
+    (the APPROVE and its audit row). The failed hand-off itself was rolled back to a savepoint."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": {"code": exc.code, "message": exc.message, **exc.extra}},
+    )
