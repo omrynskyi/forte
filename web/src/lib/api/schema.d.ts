@@ -213,7 +213,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Corrections */
+        /**
+         * List Corrections
+         * @description Newest first; `employee_id` narrows to one employee (still within the caller's company).
+         */
         get: operations["list_corrections_api_corrections_get"];
         put?: never;
         /** Create Correction */

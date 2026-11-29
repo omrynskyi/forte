@@ -8,6 +8,7 @@ difference only, never recovers (D19).
   run) with one item (memo "Correction: 6.5 missed hours on <pay date>") and a Correction row.
   Audit CORRECTION_OPENED + RUN_CREATED. The run then goes through the normal lifecycle.
 - Status is derived from the run (app/payroll/states.py::correction_status).
+Thin layer over app/payroll/corrections.py, which holds the rules and error codes.
 """
 
 import uuid
@@ -19,7 +20,7 @@ from app.adapters import get_tax_provider
 from app.adapters.tax import TaxProvider
 from app.auth.deps import Actor, require_staff
 from app.db import get_db
-from app.errors import todo
+from app.payroll import corrections as svc
 from app.schemas.corrections import CorrectionIn, CorrectionOut, CorrectionPreview
 
 router = APIRouter(prefix="/api/corrections", tags=["corrections"])
@@ -32,7 +33,7 @@ def preview_correction(
     db: Session = Depends(get_db),
     tax: TaxProvider = Depends(get_tax_provider),
 ):
-    todo("A-07")
+    return svc.preview_correction(db, actor, tax, body)
 
 
 @router.post("", response_model=CorrectionOut, status_code=status.HTTP_201_CREATED)
@@ -42,7 +43,7 @@ def create_correction(
     db: Session = Depends(get_db),
     tax: TaxProvider = Depends(get_tax_provider),
 ):
-    todo("A-07")
+    return svc.correction_out(db, svc.create_correction(db, actor, tax, body))
 
 
 @router.get("", response_model=list[CorrectionOut])
@@ -51,4 +52,5 @@ def list_corrections(
     actor: Actor = Depends(require_staff),
     db: Session = Depends(get_db),
 ):
-    todo("A-07")
+    """Newest first; `employee_id` narrows to one employee (still within the caller's company)."""
+    return svc.list_corrections(db, actor, employee_id)

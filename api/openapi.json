@@ -3972,6 +3972,7 @@
     },
     "/api/corrections": {
       "get": {
+        "description": "Newest first; `employee_id` narrows to one employee (still within the caller's company).",
         "operationId": "list_corrections_api_corrections_get",
         "parameters": [
           {
