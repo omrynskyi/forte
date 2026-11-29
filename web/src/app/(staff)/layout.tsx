@@ -1,5 +1,13 @@
-// Task C-01. Staff shell: left nav per role (Admin vs Payroll Manager), company name, signed-in user, 'Sandbox. No real money moves.' footer. Desktop first; see docs/design/screens/Admin-Home.dc.html.
-// Guard: useMe(); if the user doesn't belong here, router.replace(homePathFor(me)).
+import { Suspense } from "react";
+
+import { StaffShell } from "@/components/shell/staff-shell";
+import { LoadingState } from "@/components/ui";
+
+// usePathname() in the shell is runtime data, so it needs a Suspense boundary (Cache Components).
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-paper text-ink">{children}</div>;
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <StaffShell>{children}</StaffShell>
+    </Suspense>
+  );
 }
