@@ -2,6 +2,8 @@
 
 from app.adapters.bank import aba_checksum_ok
 from app.adapters.mock.bank import MockBankVerifier
+from app.errors import todo
+from app.main import app
 from app.services.readiness import readiness
 from tests import factories as f
 
@@ -33,12 +35,22 @@ def test_openapi_has_every_area(client):
         assert p in paths, p
 
 
-def test_unimplemented_endpoint_names_its_task(client, db, as_actor):
-    company = f.make_company(db)
-    as_actor(f.make_member(db, company))
-    r = client.get("/api/dashboard")
+def test_unimplemented_endpoint_names_its_task(client):
+    # A throwaway route, so this keeps working as real tasks replace the skeleton's stubs.
+    @app.get("/api/_test/unbuilt")
+    def unbuilt():
+        todo("A-99")
+
+    try:
+        r = client.get("/api/_test/unbuilt")
+    finally:
+        app.router.routes = [
+            route
+            for route in app.router.routes
+            if getattr(route, "path", "") != "/api/_test/unbuilt"
+        ]
     assert r.status_code == 501
-    assert r.json()["detail"]["task"] == "A-09"
+    assert r.json()["detail"]["task"] == "A-99"
 
 
 def test_mock_bank_verifier_rules():
