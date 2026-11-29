@@ -162,7 +162,7 @@ function RunView({ run, showApprovePanel }: { run: Run; showApprovePanel: boolea
 
       {run.state === "draft" && <WhatHappens />}
 
-      <Actions run={run} />
+      <Actions run={run} approvePanelOwnsCancel={showApprovePanel} />
     </div>
   );
 }
@@ -291,7 +291,7 @@ const BUTTON_LABEL: Record<RunButton, { idle: string; busy: string }> = {
   cancel: { idle: "Cancel run", busy: "Cancelling…" },
 };
 
-function Actions({ run }: { run: Run }) {
+function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCancel: boolean }) {
   const queryClient = useQueryClient();
   const path = { params: { path: { run_id: run.id } } };
   const recalc = $api.useMutation("post", "/api/runs/{run_id}/recalculate");
@@ -302,7 +302,8 @@ function Actions({ run }: { run: Run }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const busy = recalc.isPending || submit.isPending || back.isPending || cancel.isPending;
-  const buttons = runButtons(run.allowed_actions);
+  // The Approve panel (C-09) has its own Cancel, so don't show two on a submitted run.
+  const buttons = runButtons(run.allowed_actions).filter((b) => !(approvePanelOwnsCancel && b === "cancel"));
   const showRecalc = canRecalculate(run);
   if (buttons.length === 0 && !showRecalc) return null;
 
