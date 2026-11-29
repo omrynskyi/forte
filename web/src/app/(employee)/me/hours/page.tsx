@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { LogHours } from "@/features/hours/log-hours";
 
 export const metadata = { title: "Log hours" };
 
 export default function EmployeeMeHoursPage() {
-  return <TaskPlaceholder task="D-04" title="Log hours" design="Emp-Hours" />;
+  return <LogHours />;
 }
