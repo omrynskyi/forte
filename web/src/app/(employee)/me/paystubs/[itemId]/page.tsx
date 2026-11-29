@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { PaystubDetail } from "@/features/paystubs/paystub-detail";
 
 export const metadata = { title: "Paystub" };
 
 export default function EmployeeMePaystubsItemidPage() {
-  return <TaskPlaceholder task="D-05" title="Paystub" design="Emp-Paystub" />;
+  return <PaystubDetail />;
 }
