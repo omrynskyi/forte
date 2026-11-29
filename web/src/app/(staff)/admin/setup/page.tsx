@@ -1,7 +1,8 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { SetupWizard } from "@/features/setup/setup-wizard";
 
 export const metadata = { title: "Company setup" };
 
+// C-02: the same wizard inside the staff shell, for an Admin reviewing or finishing setup.
 export default function StaffAdminSetupPage() {
-  return <TaskPlaceholder task="C-02" title="Company setup" design="Admin-Setup" />;
+  return <SetupWizard variant="staff" />;
 }
