@@ -100,7 +100,9 @@ export function TimesheetsReview() {
         )
       }
       actions={
-        periods.length > 0 && selected ? (
+        periodsQuery.isPending ? (
+          <Select label="Pay period" className="w-80 max-w-full" disabled value="" options={[]} placeholder="Loading periods…" />
+        ) : periods.length > 0 && selected ? (
           <Select
             label="Pay period"
             className="w-80 max-w-full"
@@ -118,7 +120,7 @@ export function TimesheetsReview() {
 
   let body;
   if (periodsQuery.isPending) {
-    body = <LoadingState label="Loading pay periods" />;
+    body = <LoadingState layout="table" label="Loading pay periods" />;
   } else if (periodsError) {
     body = <ErrorState error={periodsError} title="We couldn't load pay periods" onRetry={() => void periodsQuery.refetch()} />;
   } else if (!selected) {
@@ -128,7 +130,7 @@ export function TimesheetsReview() {
       </EmptyState>
     );
   } else if (sheetsQuery.isPending) {
-    body = <LoadingState label="Loading timesheets" />;
+    body = <LoadingState layout="table" label="Loading timesheets" />;
   } else if (sheetsError || !sheets || !period) {
     body = <ErrorState error={sheetsError} title="We couldn't load timesheets" onRetry={() => void sheetsQuery.refetch()} />;
   } else if (sheets.length === 0) {

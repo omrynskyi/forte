@@ -223,8 +223,15 @@ function SheetRows({
 
 function DailyHours({ days, byDate }: { days: string[]; byDate: ReadonlyMap<string, number> }) {
   return (
-    <ul className="m-0 grid max-w-3xl list-none grid-cols-7 gap-x-2 gap-y-3 p-0 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
-      {days.map((d) => {
+    <div className="grid max-w-xl gap-3">
+      {splitWeeks(days).map((week) => (
+        <section key={week[0]} className="rounded-sm border border-line bg-card px-3 py-2">
+          <h3 className="m-0 mb-2 flex justify-between text-sm font-medium">
+            <span>{weekLabel(week)}</span>
+            <span className="num">{hours(totalForDays(byDate, week))} h</span>
+          </h3>
+          <ul className="m-0 grid list-none grid-cols-7 gap-1 p-0">
+            {week.map((d) => {
         const minutes = byDate.get(d) ?? 0;
         const weekend = weekdayLabel(d) === "Sat" || weekdayLabel(d) === "Sun";
         return (
@@ -241,8 +248,11 @@ function DailyHours({ days, byDate }: { days: string[]; byDate: ReadonlyMap<stri
             </span>
           </li>
         );
-      })}
-    </ul>
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
