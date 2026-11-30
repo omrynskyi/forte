@@ -115,11 +115,9 @@ export function EmployeeList() {
 
       {adding && <AddEmployee id="add-employee" />}
 
-      {isPending ? (
-        <LoadingState layout="table" label="Loading your team" />
-      ) : error ? (
+      {error ? (
         <ErrorState error={error} onRetry={retry} title="We couldn't load your team" />
-      ) : data.length === 0 ? (
+      ) : data?.length === 0 ? (
         <EmptyState title="No employees yet">
           Choose <strong className="font-medium text-ink">Add employee</strong>. They get an email to finish onboarding.
         </EmptyState>
@@ -131,9 +129,9 @@ export function EmployeeList() {
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "active", label: "Active", count: counts.active },
-                { value: "setup", label: "Needs setup", count: counts.setup },
-                { value: "former", label: "Former", count: counts.former },
+                { value: "active", label: "Active", count: isPending ? undefined : counts.active },
+                { value: "setup", label: "Needs setup", count: isPending ? undefined : counts.setup },
+                { value: "former", label: "Former", count: isPending ? undefined : counts.former },
               ]}
             />
             <TextField
@@ -149,9 +147,11 @@ export function EmployeeList() {
             />
           </div>
           <p id={countId} role="status" className="sr-only">
-            {rows.length === 1 ? "1 person shown" : `${rows.length} people shown`}
+            {!isPending && (rows.length === 1 ? "1 person shown" : `${rows.length} people shown`)}
           </p>
-          {rows.length === 0 ? (
+          {isPending ? (
+            <LoadingState layout="table" label="Loading your team" />
+          ) : rows.length === 0 ? (
             <EmptyState title={query.trim() ? "No one matches that search" : "No one here"}>
               {query.trim() ? "Check the spelling, or clear the search to see everyone." : "Try a different filter."}
             </EmptyState>
