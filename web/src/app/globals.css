@@ -249,15 +249,30 @@ body {
   border-color: var(--alert);
 }
 
+.payroll-rays {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .payroll-confirmation-mark circle {
     transform-origin: center;
     animation: payroll-seal-in 360ms ease-out both;
   }
 
-  .payroll-confirmation-mark path {
+  .payroll-confirmation-mark .payroll-check {
     stroke-dasharray: 1;
     animation: payroll-check-in 440ms 160ms ease-out both;
+  }
+
+  .payroll-rays {
+    transform-origin: center;
+    animation: payroll-rays-out 720ms 120ms ease-out both;
+  }
+
+  @keyframes payroll-rays-out {
+    from { transform: scale(.72); opacity: 0; }
+    30% { opacity: 1; }
+    to { transform: scale(1.05); opacity: 0; }
   }
 
   @keyframes payroll-seal-in {
