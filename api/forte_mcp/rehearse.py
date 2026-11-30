@@ -1,6 +1,7 @@
 """Run against a fresh local demo scene. Writes Tomas's Monday total through stdio."""
 
 import asyncio
+import json
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -26,7 +27,11 @@ async def call(session, name, **arguments):
     result = await session.call_tool(name, arguments)
     if result.isError:
         raise RuntimeError(result.content)
-    return result.structuredContent
+    return (
+        result.structuredContent
+        if result.structuredContent is not None
+        else json.loads(result.content[0].text)
+    )
 
 
 async def rehearse(api):
