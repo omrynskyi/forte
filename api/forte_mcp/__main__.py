@@ -1,10 +1,13 @@
 """Run one local MCP connection as the configured Forte demo user."""
 
 import os
+from functools import partial
 from urllib.parse import urlsplit
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+
+from forte_mcp import hours
 
 
 def request(client: httpx.Client, method: str, path: str, **kwargs):
@@ -50,6 +53,8 @@ def main():
                 f"Dev login failed. Check the seed and dev login setting. {exc}"
             ) from exc
         server = FastMCP("Forte")
+        call = partial(request, client)
+        hours.register(server, call)
         server.run(transport="stdio")
 
 
