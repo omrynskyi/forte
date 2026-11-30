@@ -14,3 +14,9 @@ In Claude Desktop open Settings → Developer → Edit Config. Add the following
 4. Quit the client, reseed with `make seed scene=demo`, restore Tomas's email, and sign back into the browser. The Monday baseline is 24h again.
 
 For automated verification on a freshly seeded local API, from the api directory run `uv run python -m forte_mcp.rehearse`. This performs the write twice, verifies the saved entry through a separate API login, checks an employee denial and queries the manager report through a new stdio process. Reseed afterward before presenting.
+
+## Verified protocol flow
+
+Run `cd api && uv run pytest -s tests/test_mcp_protocol.py` on Linux or macOS with local PostgreSQL running. The suite provisions, migrates, seeds and drops a temporary database using the test database credentials (requires CREATEDB). It starts an HTTP API on loopback, then starts employee and manager MCP subprocesses. It covers all ten tools, duplicate writes, role and tenant boundaries, expired sessions and the previous paid run. The regular CI API test job includes this suite.
+
+[Watch the local protocol and Forte browser rehearsal](media/local-mcp-demo.mp4). The recording uses the Python SDK as the MCP client and Chromium for the independent employee UI check. At 0:03 Tomas sets Monday, at 0:08 Forte shows the saved hours, at 0:16 Ana sees the team total, and at 0:26 the submitted run appears in the audit feed. A separate teammate should repeat the desktop-client steps above on their laptop before signing off on presenter readiness.
