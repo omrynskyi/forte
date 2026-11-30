@@ -14,7 +14,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { Banner, Button, DateField, MoneyField, RadioGroup, Select, TextField, cx } from "@/components/ui";
@@ -93,11 +93,18 @@ function FormShell({
   children,
 }: Pick<FormProps, "variant" | "submitLabel" | "secondaryLabel" | "onSecondary"> & {
   busy: boolean;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (e: FormEvent) => void | Promise<void>;
   banner?: ReactNode;
   children: ReactNode;
 }) {
   const wizard = variant === "wizard";
+  const formRef = useRef<HTMLFormElement>(null);
+  // A failed save (client or server validation) leaves the keyboard on the button; move it to the
+  // first field that has an error so a keyboard or screen-reader user lands on the problem.
+  async function submitAndFocusError(e: FormEvent) {
+    await onSubmit(e);
+    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  }
   const buttons = (
     <>
       <Button type="submit" variant="primary" disabled={busy}>
@@ -111,7 +118,7 @@ function FormShell({
     </>
   );
   return (
-    <form noValidate onSubmit={onSubmit} className={cx("flex min-w-0 flex-col", wizard && "flex-1")}>
+    <form ref={formRef} noValidate onSubmit={submitAndFocusError} className={cx("flex min-w-0 flex-col", wizard && "flex-1")}>
       <div className={cx("flex flex-col gap-5", wizard && "flex-1 px-6 pb-6")}>
         {banner}
         {children}
@@ -264,7 +271,7 @@ export function PersonalInfoForm({ profile, onSaved, ...shell }: FormProps & { p
               : "We encrypt it. Only your Admin and the Payroll Managers who run payroll can see it, and every view is logged."
           }
         />
-        <Button variant="quiet" size="sm" className="-ml-4 self-start" onClick={() => setShowSsn((s) => !s)}>
+        <Button variant="quiet" className="-ml-6 self-start" onClick={() => setShowSsn((s) => !s)}>
           {showSsn ? "Hide SSN" : "Show SSN"}
         </Button>
       </div>

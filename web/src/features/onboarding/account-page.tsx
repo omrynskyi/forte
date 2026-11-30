@@ -7,7 +7,7 @@
  * reason shows under the field it is about. No change hold or personal email (cut, see D3 and
  * docs/DESIGN_NOTES.md).
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Banner, Button, ErrorState, LoadingState } from "@/components/ui";
@@ -36,10 +36,15 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="font-display m-0 border-b-2 border-ink pb-3 text-xl leading-6 font-medium">{children}</h2>;
 }
 
+/** Opening an editor unmounts the button that opened it, so move the keyboard to the editor's heading. */
 function EditorCard({ title, children }: { title: string; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
     <section aria-label={title} className="flex flex-col gap-4 rounded-md bg-paper-alt p-6">
-      <h3 className="text-heading m-0">{title}</h3>
+      <h3 ref={heading} tabIndex={-1} className="text-heading m-0">
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -58,6 +63,16 @@ function AccountBody({ profile }: { profile: Profile }) {
     setEditing(which);
   };
   const close = () => setEditing(null);
+
+  // When an editor closes (Save or Cancel), its heading disappears; return to the button that opened it.
+  const opener = useRef<Exclude<Editing, null> | null>(null);
+  useEffect(() => {
+    if (editing) opener.current = editing;
+    else if (opener.current) {
+      document.getElementById(`edit-${opener.current}`)?.focus();
+      opener.current = null;
+    }
+  }, [editing]);
 
   return (
     <div className="flex flex-col gap-8 px-6 pt-8 pb-8">
@@ -88,7 +103,7 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button variant="quiet" className="-ml-6" onClick={() => open("bank")}>
+            <Button id="edit-bank" variant="quiet" className="-ml-6" onClick={() => open("bank")}>
               {profile.deposit_account ? "Change bank details" : "Add bank details"}
             </Button>
           </div>
@@ -121,7 +136,7 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button variant="quiet" className="-ml-6" onClick={() => open("personal")}>
+            <Button id="edit-personal" variant="quiet" className="-ml-6" onClick={() => open("personal")}>
               Change name, address or SSN
             </Button>
           </div>
@@ -146,7 +161,7 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button variant="quiet" className="-ml-6" onClick={() => open("withholding")}>
+            <Button id="edit-withholding" variant="quiet" className="-ml-6" onClick={() => open("withholding")}>
               Change tax withholding
             </Button>
           </div>
@@ -161,7 +176,7 @@ export function AccountPage() {
   if (profile.isError) {
     return (
       <div className="p-6">
-        <ErrorState error={profile.error} onRetry={() => profile.refetch()} />
+        <ErrorState error={profile.error} onRetry={() => profile.refetch()} level={1} />
       </div>
     );
   }

@@ -21,9 +21,9 @@ export function PaystubList() {
       {stubs.isPending ? (
         <LoadingState label="Loading your paystubs" />
       ) : stubs.isError ? (
-        <ErrorState error={stubs.error} onRetry={() => stubs.refetch()} title="We couldn't load your paystubs" />
+        <ErrorState error={stubs.error} onRetry={() => stubs.refetch()} title="We couldn't load your paystubs" level={2} />
       ) : stubs.data.length === 0 ? (
-        <EmptyState title="No paystubs yet">
+        <EmptyState title="No paystubs yet" level={2}>
           Your first paystub shows up here once payroll is submitted for your pay date. You can read how every
           dollar was figured.
         </EmptyState>
@@ -35,7 +35,7 @@ export function PaystubList() {
         </ul>
       )}
 
-      <Card eyebrow="Tax forms" title="Your W-2">
+      <Card eyebrow="Tax forms" title="Your W-2" level={2}>
         W-2s are not available in this demo.
       </Card>
     </div>

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Payroll you can understand. Sandbox: no real money moves.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

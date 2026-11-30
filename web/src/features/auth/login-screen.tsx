@@ -78,14 +78,14 @@ export function LoginScreen() {
           </div>
         </form>
 
-        <div className="flex flex-col gap-2 border-t border-line pt-6">
-          <p className="m-0 text-base text-ink-soft">
-            New to Forté?{" "}
-            <Link href="/setup" className="font-bold text-ink underline underline-offset-3">
-              Set up your company
-            </Link>
-            .
-          </p>
+        <div className="flex flex-col gap-1 border-t border-line pt-6">
+          <p className="m-0 text-base text-ink-soft">New to Forté?</p>
+          <Link
+            href="/setup"
+            className="inline-flex min-h-11 items-center self-start font-bold text-ink underline underline-offset-3"
+          >
+            Set up your company
+          </Link>
           <p className="text-note m-0">Sandbox. No real money moves.</p>
         </div>
       </div>

@@ -55,10 +55,29 @@ export function Banner({ tone = "info", title, children }: { tone?: BannerTone; 
   );
 }
 
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** Heading rank for page furniture, so a screen's outline has no gaps (h1 -> h2, never h1 -> h3). */
+export type HeadingLevel = 1 | 2 | 3;
+export function Heading({ level, className, children }: { level: HeadingLevel; className?: string; children: ReactNode }) {
+  const Tag = `h${level}` as const;
+  return <Tag className={className}>{children}</Tag>;
+}
+
+export function EmptyState({
+  title,
+  children,
+  action,
+  level = 3,
+}: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+  level?: HeadingLevel;
+}) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-md bg-paper-alt p-8">
-      <h3 className="text-heading m-0">{title}</h3>
+      <Heading level={level} className="text-heading m-0">
+        {title}
+      </Heading>
       {children && <div className="text-base text-ink-soft">{children}</div>}
       {action}
     </div>
@@ -79,14 +98,18 @@ export function ErrorState({
   error,
   onRetry,
   title = "We couldn't load this",
+  level = 3,
 }: {
   error: unknown;
   onRetry?: () => void;
   title?: string;
+  level?: HeadingLevel;
 }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-md border-2 border-alert bg-card p-6">
-      <h3 className="text-heading m-0">{title}</h3>
+      <Heading level={level} className="text-heading m-0">
+        {title}
+      </Heading>
       <p className="m-0 text-base text-ink-soft">{apiErrorMessage(error)}</p>
       {onRetry && <Button onClick={onRetry}>Try again</Button>}
     </div>

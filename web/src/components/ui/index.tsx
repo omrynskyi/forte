@@ -8,6 +8,8 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { formatCents } from "@/lib/money";
 
 import { cx } from "./cx";
+import { Heading } from "./feedback";
+import type { HeadingLevel } from "./feedback";
 
 export { cx } from "./cx";
 export * from "./fields";
@@ -59,12 +61,14 @@ export function Card({
   title,
   children,
   className,
+  level = 3,
 }: {
   tone?: "muted" | "raised";
   eyebrow?: string;
   title?: string;
   children?: ReactNode;
   className?: string;
+  level?: HeadingLevel;
 }) {
   return (
     <section
@@ -75,7 +79,11 @@ export function Card({
       )}
     >
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      {title && <h3 className="text-heading m-0">{title}</h3>}
+      {title && (
+        <Heading level={level} className="text-heading m-0">
+          {title}
+        </Heading>
+      )}
       {children && <div className="text-base text-ink-soft">{children}</div>}
     </section>
   );
