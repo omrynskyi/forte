@@ -3,7 +3,7 @@ SHELL := /bin/bash
 API := cd api &&
 WEB := cd web &&
 
-.PHONY: help setup up down reset-db api web migrate migration test test-api test-web lint fmt \
+.PHONY: help setup up down reset-db api web migrate migration test test-api test-web test-e2e lint fmt \
         openapi gen check seed demo-reset paystub-pdfs key
 
 help:
@@ -43,6 +43,9 @@ test-api: ## API tests (Postgres needed; storage is in-memory)
 
 test-web: ## Web typecheck + lint
 	$(WEB) npm run typecheck && npm run lint
+
+test-e2e: ## Browser E2E journey tests (Playwright; needs Postgres, Mailpit, MinIO)
+	$(WEB) npm run test:e2e
 
 lint: ## Lint everything
 	$(API) uv run ruff check . && uv run ruff format --check .
