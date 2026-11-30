@@ -8,14 +8,13 @@
  * Layout: title + quiet work-period/payday metadata; then one run card (status, total, track, the one
  * action) beside the countdown and "Needs attention"; then recent activity.
  */
-import { Skeleton } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { liveRunId } from "../runs/run-format";
 import { useState } from "react";
 
 import { Countdown } from "@/components/countdown";
-import { Banner, Card, Chevron, ErrorState, LINK, LinkButton, Money, PageHeader, RunStateTracker, Tag } from "@/components/ui";
+import { Banner, Card, Chevron, ErrorState, LINK, LinkButton, Money, PageHeader, RunStateTracker, Skeleton, Tag } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { $api } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
