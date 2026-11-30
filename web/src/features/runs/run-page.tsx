@@ -343,7 +343,7 @@ function Actions({ run, footnote }: { run: Run; footnote?: string }) {
         </Banner>
       )}
       {main.map((b) => (
-        <Button key={b} block variant={b === "submit" ? "primary" : "secondary"} onClick={fire[b as Exclude<RunButton, "cancel">]} disabled={busy}>
+        <Button key={b} loading={pending[b]} block variant={b === "submit" ? "primary" : "secondary"} onClick={fire[b as Exclude<RunButton, "cancel">]} disabled={busy}>
           {BUTTON_LABEL[b]}
         </Button>
       ))}
