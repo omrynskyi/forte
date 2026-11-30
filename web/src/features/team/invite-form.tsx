@@ -43,25 +43,20 @@ export function InviteForm({ onInvited }: { onInvited: (email: string) => void }
   };
 
   return (
-    <section
-      aria-labelledby="invite-heading"
-      className="box-border flex flex-col gap-6 rounded-lg bg-paper-alt p-6 sm:p-8"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id="invite-heading" className="text-heading m-0">
+    <section aria-labelledby="invite-heading" className="flex flex-col gap-5 rounded-lg border border-line bg-card p-6">
+      <div className="flex flex-col gap-1">
+        <h2 id="invite-heading" className="text-subtitle m-0">
           Invite someone
         </h2>
-        <p className="m-0 text-ink-soft">
-          They get an email with a link to sign in. To add an employee, use the Employees page.
-        </p>
+        <p className="m-0 text-sm text-ink-soft">They get an email with a sign-in link. Employees are added on the Employees page.</p>
       </div>
       {invite.error && (
         <Banner tone="alert" title="We couldn't send this invite">
           {inviteError(invite.error)}
         </Banner>
       )}
-      <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] items-start gap-6">
+      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5">
           <TextField
             label="Email"
             type="email"
@@ -84,7 +79,7 @@ export function InviteForm({ onInvited }: { onInvited: (email: string) => void }
           />
         </div>
         <div className="flex">
-          <Button type="submit" variant="primary" disabled={invite.isPending}>
+          <Button type="submit" variant="primary" block disabled={invite.isPending}>
             {invite.isPending ? "Sending invite…" : "Send invite"}
           </Button>
         </div>

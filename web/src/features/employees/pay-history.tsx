@@ -5,7 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Banner, Button, DateField, ErrorState, LoadingState, MoneyField, Select, Table } from "@/components/ui";
+import { Banner, Button, DateField, ErrorState, LoadingState, MoneyField, Select, Table, Tag } from "@/components/ui";
 import type { TableColumn } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
@@ -26,13 +26,13 @@ const COLUMNS: Array<TableColumn<PayHistoryRow>> = [
     key: "effective",
     header: "Effective",
     cell: (r) => (
-      <>
-        <strong>{r.effective}</strong>
-        {r.tag && <span className="text-note ml-2">{r.tag}</span>}
-      </>
+      <span className="flex flex-wrap items-center gap-2">
+        <span className={r.tag === "current" ? "font-medium" : undefined}>{r.effective}</span>
+        {r.tag && <Tag tone="quiet">{r.tag === "current" ? "Current" : "Scheduled"}</Tag>}
+      </span>
     ),
   },
-  { key: "pay", header: "Pay", cell: (r) => r.pay },
+  { key: "pay", header: "Pay", cell: (r) => <span className="num">{r.pay}</span> },
   { key: "setBy", header: "Set by", muted: true, cell: (r) => r.setBy },
 ];
 
@@ -41,23 +41,31 @@ export function PayHistory({ employee, own }: { employee: Schemas["EmployeeOut"]
     params: { path: { employee_id: employee.id } },
   });
   const former = employee.status === "terminated";
+  const canChange = !own && !former;
+  const [changing, setChanging] = useState(false);
 
   return (
-    <section className="flex flex-col gap-6" aria-labelledby="pay-heading">
-      <div className="flex flex-col gap-2">
-        <h2 id="pay-heading" className="text-heading m-0">
-          Pay
-        </h2>
-        <p className="m-0 text-ink-soft">
-          Each change has an effective date. It never touches pay that&apos;s already approved.
-        </p>
+    <section className="flex flex-col gap-4" aria-labelledby="pay-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col gap-1">
+          <h2 id="pay-heading" className="text-heading m-0">
+            Pay history
+          </h2>
+          <p className="m-0 text-sm text-ink-soft">Each change has an effective date. It never touches pay that&apos;s already approved.</p>
+        </div>
+        {canChange && (
+          <Button size="sm" aria-expanded={changing} aria-controls="change-pay" onClick={() => setChanging((v) => !v)}>
+            {changing ? "Close" : "Change pay"}
+          </Button>
+        )}
       </div>
+      {canChange && changing && <ChangePay employee={employee} />}
       {history.isPending ? (
         <LoadingState label="Loading pay history" />
       ) : history.error ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} title="We couldn't load pay history" />
       ) : history.data.length === 0 ? (
-        <p className="m-0 text-ink-soft">No pay rate has been set yet.</p>
+        <p className="m-0 text-[15px] text-ink-soft">No pay rate has been set yet.</p>
       ) : (
         <Table
           caption="Pay history, newest first"
@@ -66,7 +74,6 @@ export function PayHistory({ employee, own }: { employee: Schemas["EmployeeOut"]
           rowKey={(r) => r.id}
         />
       )}
-      {!own && !former && <ChangePay employee={employee} />}
     </section>
   );
 }
@@ -123,12 +130,13 @@ function ChangePay({ employee }: { employee: Schemas["EmployeeOut"] }) {
 
   return (
     <form
+      id="change-pay"
       noValidate
       onSubmit={submit}
       aria-labelledby="change-pay-heading"
-      className="flex flex-col gap-6 rounded-lg bg-paper-alt p-8"
+      className="flex flex-col gap-5 rounded-lg border border-line bg-card p-6"
     >
-      <h3 id="change-pay-heading" className="text-heading m-0">
+      <h3 id="change-pay-heading" className="text-subtitle m-0">
         Change pay
       </h3>
       {saved && (
@@ -141,7 +149,7 @@ function ChangePay({ employee }: { employee: Schemas["EmployeeOut"] }) {
           {changePayError(save.error)}
         </Banner>
       )}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-x-4 gap-y-5">
         <Select
           label="Pay type"
           value={form.payType}
@@ -165,13 +173,11 @@ function ChangePay({ employee }: { employee: Schemas["EmployeeOut"] }) {
           error={errors.effectiveDate}
         />
       </div>
-      <p className="text-note m-0">
-        The change is written to the audit log with your name and the time.
-      </p>
-      <div className="flex">
+      <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
         <Button type="submit" variant="primary" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save pay change"}
         </Button>
+        <span className="text-note">Written to the audit log with your name.</span>
       </div>
     </form>
   );

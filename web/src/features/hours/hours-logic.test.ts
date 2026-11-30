@@ -163,8 +163,9 @@ test("resubmitting a rejected sheet sends every day with hours, even unchanged o
 
 test("approved: says who approved and that it can't change", () => {
   const n = statusNotice("approved", false, null, "Priya Shah");
-  assert.equal(n?.title, "Approved");
-  assert.match(n?.body ?? "", /Priya Shah approved/);
+  assert.equal(n?.title, "Approved by Priya Shah");
+  assert.match(n?.body ?? "", /can't be changed/);
+  assert.equal(statusNotice("approved", false, null, null)?.title, "Approved");
   assert.equal(n?.note, undefined);
 });
 

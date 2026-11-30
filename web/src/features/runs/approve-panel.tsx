@@ -12,12 +12,12 @@
 //   thing that sets paid / failed (D8); the screen just keeps asking until it does.
 // - When the run settles we refresh the runs list, pay periods and dashboard (invalidateRunQueries).
 // - Retry reuses the run's idempotency key on the server, so a retry can never pay anyone twice.
+import { Countdown } from "@/components/countdown";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Countdown } from "@/components/countdown";
-import { Banner, Button, Card, ConfirmDialog, Money } from "@/components/ui";
+import { Banner, Button, Card, ConfirmDialog, Money, Row, Rows } from "@/components/ui";
 import { $api, type Schemas } from "@/lib/api/client";
 import { useMe } from "@/lib/session";
 
@@ -31,6 +31,7 @@ import {
   processingSteps,
   type ProcessingStep,
 } from "./approve-panel-helpers";
+import { CostRows } from "./cost-rows";
 import { formatCutoff, formatDate, people } from "./run-format";
 import { invalidateRunQueries } from "./run-queries";
 
@@ -81,22 +82,25 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const approve = $api.useMutation("post", "/api/runs/{run_id}/approve");
+  const back = $api.useMutation("post", "/api/runs/{run_id}/return-to-draft");
   const cancel = $api.useMutation("post", "/api/runs/{run_id}/cancel");
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const path = { params: { path: { run_id: run.id } } };
   const canApprove = run.allowed_actions.includes("approve");
+  const canSendBack = run.allowed_actions.includes("return_to_draft");
   const canCancel = run.allowed_actions.includes("cancel");
   const blocks = approveBlocks(run, me ? { display_name: me.display_name, email: me.email } : undefined);
-  const busy = approve.isPending || cancel.isPending;
+  const busy = approve.isPending || back.isPending || cancel.isPending;
   const bank = bankBreakdown(run.totals, run.items);
+  const main = bank.rows.filter((r) => !r.detail);
+  const detail = bank.rows.filter((r) => r.detail);
 
   const refresh = () => void invalidateRunQueries(queryClient);
 
   return (
-    <section aria-label="Approve payroll" className="flex flex-col gap-12">
-      {/* Past the cutoff the countdown only repeats the "deadline has passed" notice below. */}
+    <section aria-label="Approve payroll" className="flex flex-col gap-6">
       {!blocks.includes("past_cutoff") && <ServerCountdown run={run} />}
 
       {blocks.map((b) => {
@@ -108,44 +112,41 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
         );
       })}
 
-      <div className="grid items-start gap-12 [grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))]">
-        <div className="flex flex-col">
-          <h2 className="text-heading m-0 mb-3">What leaves your bank account</h2>
-          <dl className="m-0 flex flex-col">
-            {bank.rows.map((r) => (
-              <BankLine key={r.key} label={r.label} cents={r.cents} />
-            ))}
-            <div className="mt-1 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-4">
-              <dt className="text-total font-semibold">Total</dt>
-              <dd className="text-total m-0">
-                <Money cents={bank.totalCents} />
-              </dd>
-            </div>
-          </dl>
-          <p className="text-note mt-3 mb-0">
-            Forté sends these amounts as soon as you approve. This is a sandbox, so no real money moves.
-          </p>
-        </div>
-        <Card tone="muted" eyebrow="Before you approve" title="Approved runs lock">
-          <p className="m-0">
-            An approved run locks. Nobody can edit it, not even you. Approving also sends the payment right away.
-          </p>
-          <p className="m-0">
-            If something turns out to be wrong, a correction run fixes it, so your records stay exact.
-          </p>
-        </Card>
-      </div>
+      <Card className="gap-5">
+        <h2 className="text-subtitle m-0">What leaves your bank account</h2>
+        <Rows>
+          {main.map((r) => (
+            <Row key={r.key} label={r.label}>
+              <Money cents={r.cents} />
+            </Row>
+          ))}
+          <Row label="Total" total>
+            <Money cents={bank.totalCents} />
+          </Row>
+        </Rows>
+        {detail.length > 0 && (
+          <details className="group">
+            <summary className="flex min-h-8 cursor-pointer items-center text-sm font-medium text-ink">Employer tax breakdown</summary>
+            <Rows className="mt-1">
+              {detail.map((r) => (
+                <Row key={r.key} label={r.label}>
+                  <Money cents={r.cents} />
+                </Row>
+              ))}
+            </Rows>
+          </details>
+        )}
 
-      <div className="flex flex-col gap-4 border-t-2 border-ink pt-8">
         {error && (
           <Banner tone="alert" title="That didn't work">
             {error}
           </Banner>
         )}
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col gap-2.5">
           {canApprove && (
             <Button
               variant="primary"
+              block
               disabled={busy}
               onClick={() => {
                 setError(null);
@@ -162,19 +163,38 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
               {approve.isPending ? "Approving…" : "Approve payroll"}
             </Button>
           )}
-          {canCancel && (
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>
-              Cancel this run
+          {canSendBack && (
+            <Button
+              block
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                back.mutate(
+                  { ...path, body: {} },
+                  { onSuccess: onChanged, onError: (e: unknown) => setError(approveErrorMessage(e)), onSettled: refresh },
+                );
+              }}
+            >
+              {back.isPending ? "Sending back…" : "Send back for changes"}
             </Button>
           )}
-          {canApprove && <span className="text-note">Approving sends the payment right away.</span>}
         </div>
-      </div>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <p className="text-note m-0 flex-[1_1_12rem]">
+            {canApprove ? "Approving sends the money right away. " : ""}Approved runs lock. A mistake is fixed with a correction.
+          </p>
+          {canCancel && (
+            <Button variant="quiet" size="sm" disabled={busy} onClick={() => setConfirmCancel(true)}>
+              Cancel payroll
+            </Button>
+          )}
+        </div>
+      </Card>
 
       <ConfirmDialog
         open={confirmCancel}
-        title="Cancel this payroll run?"
-        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel run"}
+        title="Cancel this payroll?"
+        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel payroll"}
         cancelLabel="Keep it"
         busy={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}
@@ -193,38 +213,20 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
           );
         }}
       >
-        Nobody gets paid from this run, and its hours unlock so they can be fixed.{" "}
+        Nobody gets paid from it, and its hours unlock so they can be fixed.{" "}
         {run.period_start
-          ? "You can create a new run for the same pay period afterwards."
+          ? "You can start a new payroll for the same pay period afterwards."
           : `The ${formatDate(run.pay_date)} payment won't happen.`}
       </ConfirmDialog>
     </section>
   );
 }
 
-function BankLine({ label, cents }: { label: string; cents: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-line py-3 text-base">
-      <dt>{label}</dt>
-      <dd className="m-0">
-        <Money cents={cents} />
-      </dd>
-    </div>
-  );
-}
-
-/**
- * <Countdown> measures the clock offset once, on mount, from `serverTime`. So it must be given a
- * fresh server time (the dashboard's), never a cached one: wait for the first completed fetch, then
- * keep that value so a later refetch doesn't remount the ticking clock.
- */
-function ServerCountdown({ run, approved }: { run: Run; approved?: boolean }) {
+/** Deadline urgency stays beside the action; use the server clock rather than laptop time. */
+function ServerCountdown({ run }: { run: Run }) {
   const clock = $api.useQuery("get", "/api/dashboard", {}, { enabled: Boolean(run.cutoff_at), staleTime: 0, refetchOnMount: "always" });
-  const [serverTime, setServerTime] = useState<string | null>(null);
-  if (serverTime === null && clock.data && !clock.isFetching) setServerTime(clock.data.server_time);
-
-  if (!run.cutoff_at || run.run_type !== "regular" || serverTime === null) return null;
-  return <Countdown cutoffAt={run.cutoff_at} serverTime={serverTime} approved={approved} />;
+  if (!run.cutoff_at || run.run_type !== "regular" || !clock.data) return null;
+  return <Countdown key={clock.data.server_time} cutoffAt={run.cutoff_at} serverTime={clock.data.server_time}>Approve by {formatCutoff(run.cutoff_at)}.</Countdown>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -248,17 +250,13 @@ function Processing({
   const waitingOnProvider = run.state === "approved";
 
   return (
-    <section aria-label="Payment progress" className="flex flex-col gap-8">
-      <ServerCountdown run={run} approved />
-      <div className="flex flex-col gap-6 rounded-md bg-paper-alt p-6">
+    <section aria-label="Payment progress" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5 rounded-lg border border-line bg-card p-6">
         <div className="flex flex-col gap-1">
-          <p className="eyebrow">{run.state === "approved" ? "Approved" : "Processing"}</p>
-          <h2 className="text-heading m-0">
+          <h2 className="text-subtitle m-0">
             {waitingOnProvider ? "Waiting for the payments provider" : "Your payment is on its way"}
           </h2>
-          <p className="text-note m-0">
-            This page updates by itself. It usually takes about five seconds in the sandbox.
-          </p>
+          <p className="text-note m-0">This page updates by itself. It usually takes about five seconds in the sandbox.</p>
         </div>
         <StepList steps={steps} />
         <p className="sr-only" role="status" aria-live="polite">
@@ -275,6 +273,7 @@ function Processing({
         {waitingOnProvider && (
           <div>
             <Button
+              block
               disabled={approve.isPending}
               onClick={() => {
                 setError(null);
@@ -327,7 +326,7 @@ function StepMark({ status }: { status: ProcessingStep["status"] }) {
       className={
         status === "current"
           ? "size-5 shrink-0 animate-pulse rounded-full border-2 border-ink bg-ink"
-          : "size-5 shrink-0 rounded-full border-2 border-line"
+          : "size-5 shrink-0 rounded-full border-2 border-line-strong"
       }
     />
   );
@@ -338,17 +337,17 @@ function StepMark({ status }: { status: ProcessingStep["status"] }) {
 
 function Paid({ run }: { run: Run }) {
   return (
-    <section aria-label="Payment result" className="flex flex-col gap-3 rounded-md bg-paper-alt p-6">
-      <p className="eyebrow">Paid</p>
-      <h2 className="text-heading m-0" role="status">
-        Payroll is paid
-      </h2>
-      <StepList steps={processingSteps("paid")} />
-      <p className="text-base text-ink-soft m-0">
-        <Money cents={run.totals.net_cents} /> went to {people(run.employee_count)}
-        {run.paid_at ? ` on ${formatCutoff(run.paid_at)}` : ""}. Their paystubs are ready. The run is locked, and mistakes
-        are fixed with a correction run.
-      </p>
+    <section aria-label="Payment result" className="flex flex-col gap-5 rounded-lg border border-line bg-card p-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-subtitle m-0" role="status">
+          Payroll is paid
+        </h2>
+        <p className="m-0 text-sm text-ink-soft">
+          <Money cents={run.totals.net_cents} /> went to {people(run.employee_count)}
+          {run.paid_at ? ` on ${formatCutoff(run.paid_at)}` : ""}. Their paystubs are ready.
+        </p>
+      </div>
+      <CostRows totals={run.totals} settled />
     </section>
   );
 }
@@ -364,6 +363,7 @@ function Failed({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
     action = (
       <Button
         variant="primary"
+        block
         disabled={retry.isPending}
         onClick={() => {
           setError(null);
@@ -383,10 +383,9 @@ function Failed({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
   }
 
   return (
-    <section aria-label="Payment result" className="flex flex-col gap-4 rounded-md border-2 border-alert bg-card p-6">
-      <p className="eyebrow text-alert">Payment failed</p>
-      <h2 className="text-heading m-0">The payment didn&apos;t go through</h2>
-      <p className="text-base text-ink-soft m-0">
+    <section aria-label="Payment result" className="flex flex-col gap-4 rounded-lg border border-alert bg-card p-6">
+      <h2 className="text-subtitle m-0 text-alert">The payment didn&apos;t go through</h2>
+      <p className="m-0 text-sm text-ink-soft">
         Retrying sends the same payment request again, so no one can be paid twice.
         {canRetry ? "" : " An Admin can retry it."}
       </p>

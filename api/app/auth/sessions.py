@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.errors import Forbidden
 from app.models import AuthSession, Company, Employee, Membership, User
 from app.models.enums import MembershipStatus
+from app.names import name_from_email
 from app.schemas.auth import CompanyBrief, MembershipBrief, MeOut, OnboardingStatus
 from app.services.readiness import readiness
 
@@ -149,7 +150,9 @@ def build_me(db: Session, user: User) -> MeOut:
     return MeOut(
         user_id=user.id,
         email=user.email,
-        display_name=f"{employee.first_name} {employee.last_name}" if employee else None,
+        display_name=f"{employee.first_name} {employee.last_name}"
+        if employee
+        else name_from_email(user.email),
         membership=MembershipBrief.model_validate(member) if member else None,
         company=CompanyBrief(
             id=company.id,

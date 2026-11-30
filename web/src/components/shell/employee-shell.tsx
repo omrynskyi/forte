@@ -16,7 +16,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 
-import { Button, ErrorState, LoadingState, cx } from "@/components/ui";
+import { Button, ErrorState, LINK, LoadingState, cx } from "@/components/ui";
 import { $api, apiErrorCode } from "@/lib/api/client";
 import { homePathFor, useMe } from "@/lib/session";
 import type { Me } from "@/lib/session";
@@ -26,12 +26,12 @@ import { employeeRedirect, inOnboarding, isFormer, isStaffRole } from "./employe
 type Tab = { href: string; label: string; icon: ReactNode; hourlyOnly?: boolean };
 
 const ICON = {
-  width: 24,
-  height: 24,
+  width: 22,
+  height: 22,
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 2,
+  strokeWidth: 1.8,
   strokeLinecap: "round",
   strokeLinejoin: "round",
   "aria-hidden": true,
@@ -89,7 +89,7 @@ function isActive(href: string, pathname: string): boolean {
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper sm:border-x sm:border-line-soft">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-paper sm:border-x sm:border-line">
         {children}
       </div>
     </div>
@@ -101,7 +101,7 @@ function TabBar({ pathname, isHourly }: { pathname: string; isHourly: boolean })
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 z-10 flex border-t border-line bg-paper px-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 z-10 flex gap-1 border-t border-line bg-card px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
     >
       {tabs.map((tab) => {
         const active = isActive(tab.href, pathname);
@@ -111,11 +111,11 @@ function TabBar({ pathname, isHourly }: { pathname: string; isHourly: boolean })
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs leading-4",
-              active ? "font-bold text-ink" : "text-ink-muted",
+              "flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-1 text-[13px] font-medium leading-4",
+              active ? "text-ink" : "text-ink-muted hover:text-ink",
             )}
           >
-            {tab.icon}
+            <span className={cx("flex h-8 w-14 items-center justify-center rounded-sm", active && "bg-track")}>{tab.icon}</span>
             {tab.label}
           </Link>
         );
@@ -141,13 +141,13 @@ function TopBar({ me, pathname }: { me: Me; pathname: string }) {
   if (!showBack && !showSignOut) return null;
 
   return (
-    <header className="flex min-h-11 items-center justify-between gap-3 px-6 pt-4 text-sm">
+    <header className="flex min-h-12 items-center justify-between gap-3 px-5 pt-4 text-sm">
       {showBack ? (
-        <Link href={homePathFor(me)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-3">
+        <Link href={homePathFor(me)} className={cx(LINK, "inline-flex min-h-11 items-center")}>
           Back to staff view
         </Link>
       ) : (
-        <span className="font-display text-total">Forté</span>
+        <span className="wordmark text-xl">Forté</span>
       )}
       {showSignOut && (
         <Button variant="quiet" disabled={logout.isPending} onClick={() => logout.mutate({})}>

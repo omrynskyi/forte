@@ -111,14 +111,14 @@ test("rowActions: employees and former employees are managed elsewhere", () => {
   assert.deepEqual(rowActions(rosa, [isabel, rosa], "isabel"), {
     changeTo: null,
     canRemove: false,
-    note: "Managed on their employee record.",
+    note: null,
   });
   const former = member({ id: "f", role: "employee", status: "former" });
-  assert.match(rowActions(former, [isabel, former], "isabel").note ?? "", /read-only/);
+  assert.equal(rowActions(former, [isabel, former], "isabel").note, null);
 });
 
 test("soleAdminHint only shows to the sole active Admin", () => {
-  assert.match(soleAdminHint([isabel, ana], "isabel") ?? "", /only Admin/);
+  assert.match(soleAdminHint([isabel, ana], "isabel") ?? "", /second Admin/);
   const two = member({ id: "two", role: "admin" });
   assert.equal(soleAdminHint([isabel, two], "isabel"), null);
   assert.equal(soleAdminHint([isabel, ana], "ana"), null);

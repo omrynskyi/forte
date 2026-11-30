@@ -42,10 +42,10 @@ const COPY: Record<Step, { title: (p: Profile) => string; lead: (p: Profile) => 
 function Progress({ step }: { step: Step }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="eyebrow">Step {step} of 3</p>
+      <p className="sr-only">Step {step} of 3</p>
       <div className="flex gap-2" aria-hidden="true">
         {([1, 2, 3] as const).map((n) => (
-          <span key={n} className={n <= step ? "h-1 flex-1 rounded-xs bg-ink" : "h-1 flex-1 rounded-xs bg-track"} />
+          <span key={n} className={n <= step ? "h-1.5 flex-1 rounded-[3px] bg-ink" : "h-1.5 flex-1 rounded-[3px] bg-track"} />
         ))}
       </div>
     </div>
@@ -94,10 +94,10 @@ function StepScreen({ step }: { step: Step }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-6 px-6 pt-8 pb-6">
+      <div className="flex flex-col gap-6 px-5 pt-6 pb-6">
         <Progress step={step} />
         <div className="flex flex-col gap-2">
-          <h1 ref={headingRef} tabIndex={-1} className="text-title m-0">
+          <h1 ref={headingRef} tabIndex={-1} className="text-title m-0 text-[28px] outline-none">
             {COPY[step].title(p)}
           </h1>
           <p className="text-lead m-0">{COPY[step].lead(p)}</p>

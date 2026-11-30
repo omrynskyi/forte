@@ -39,6 +39,7 @@ from app.main import app
 from app.models import Membership, MockPayout, PayrollRun, Paystub, User
 from app.models.enums import MembershipStatus, RunState
 from app.money import hourly_gross, prorate_salary, salary_per_period
+from app.names import name_from_email
 from app.paystubs.pdf_store import get_pdf_session_factory
 from tests.test_invariants import assert_run_invariants
 
@@ -588,20 +589,21 @@ def test_five_journeys_end_to_end(client, db, as_actor, outbox, storage, frozen,
             summaries
         )
 
-    logged(f"{admin_email} created the company.")
+    logged(f"{name_from_email(admin_email)} created the company.")
     logged("connected the company funding account.")
     logged("set the pay schedule.")
     logged("added Devon Park as an employee.")
     logged("Devon Park saved personal information for Devon Park.")
-    logged("Maya Chen changed tax withholding for")
-    logged("Devon Park changed the bank account for")
-    logged("approved a timesheet for")
-    logged(f"{pm_email} submitted payroll for Dec 11.")
-    logged(f"{admin_email} approved payroll for Dec 11.")
+    logged("Maya Chen changed tax withholding for Maya Chen.")
+    logged("Devon Park changed the bank account for Devon Park.")
+    logged("approved a timesheet for Devon Park.")
+    logged(f"{name_from_email(pm_email)} submitted payroll for Dec 11.")
+    logged(f"{name_from_email(admin_email)} approved payroll for Dec 11.")
     logged("Forte started sending payroll for Dec 11.")
     logged("Forte marked payroll for Dec 11 as paid.")
-    logged("opened a correction for")
-    logged(f"{pm_email} ended employment for Maya Chen.")
+    logged("opened a correction for ")
+    assert not any("for someone" in x for x in summaries)
+    logged(f"{name_from_email(pm_email)} ended employment for Maya Chen.")
     logged("Forte marked payroll for Dec 9 as paid.")  # the final paycheck
 
     # Each run's full path is in the log: submit -> approve -> start_processing -> mark_paid.

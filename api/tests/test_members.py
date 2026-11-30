@@ -29,6 +29,7 @@ from app.models import (
 )
 from app.models.base import Base
 from app.models.enums import MembershipStatus, Role
+from app.names import name_from_email
 from app.routers.members import change_role, invite_member, remove_member
 from app.schemas.members import InviteIn, RoleChangeIn
 from tests import factories as f
@@ -71,7 +72,8 @@ def test_admin_invites_staff_and_invite_can_be_redeemed(client, db, outbox, admi
     assert body["role"] == role
     assert body["status"] == "invited"
     assert body["employee_id"] is None
-    assert body["display_name"] is None
+    # No employee record yet, so the name comes from the email (G11), never null or the raw email.
+    assert body["display_name"] == name_from_email(INVITE["email"])
     assert response.headers["cache-control"] == "no-store"
     member = db.get(Membership, uuid.UUID(body["id"]))
     assert member.company_id == company.id

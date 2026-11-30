@@ -17,12 +17,31 @@ from sqlalchemy.orm import Session
 from app.auth.deps import Actor, require_staff
 from app.auth.scoping import scoped
 from app.db import get_db
-from app.models import AuditLog, Employee, Membership, PayrollRun, User
+from app.models import (
+    AuditLog,
+    BankAccount,
+    Correction,
+    Employee,
+    Membership,
+    PayrollRun,
+    Timesheet,
+    User,
+    Withholding,
+)
 from app.models.enums import Role
+from app.names import name_from_email
 from app.schemas.audit import AuditEntryOut
 from app.services.audit_text import format_date, summarize
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
+
+# Audited things that belong to one employee: the summary names that employee.
+_OWNED = {
+    "timesheet": Timesheet,
+    "bank_account": BankAccount,
+    "withholding": Withholding,
+    "correction": Correction,
+}
 
 
 def _uuid(value: str | None) -> uuid.UUID | None:
@@ -70,9 +89,21 @@ def list_audit(
                 scoped(select(Membership), Membership, actor).where(Membership.id.in_(member_ids))
             )
         }
-    employee_ids = set(by_type["employee"]) | {
-        m.employee_id for m in members.values() if m.employee_id
-    }
+    # Entries about an employee's timesheet, bank account, withholding or correction name that
+    # employee (B7: never "for someone").
+    owner: dict[uuid.UUID, uuid.UUID] = {}
+    for kind, model in _OWNED.items():
+        if by_type[kind]:
+            for row in db.scalars(
+                scoped(select(model), model, actor).where(model.id.in_(by_type[kind]))
+            ):
+                if row.employee_id:
+                    owner[row.id] = row.employee_id
+    employee_ids = (
+        set(by_type["employee"])
+        | {m.employee_id for m in members.values() if m.employee_id}
+        | set(owner.values())
+    )
     employees: dict[uuid.UUID, Employee] = {}
     if employee_ids:
         employees = {
@@ -105,7 +136,7 @@ def list_audit(
         if emp:
             return f"{emp.first_name} {emp.last_name}"
         user = users.get(m.user_id)
-        return user.email if user else "A team member"
+        return name_from_email(user.email) if user else "A team member"
 
     out: list[AuditEntryOut] = []
     for e in entries:
@@ -119,6 +150,9 @@ def list_audit(
             names["entity"] = f"{emp.first_name} {emp.last_name}"
         elif e.entity_type in ("membership", "member") and eid in members:
             names["entity"] = member_name(members[eid])
+        elif e.entity_type in _OWNED and eid in owner and owner[eid] in employees:
+            emp = employees[owner[eid]]
+            names["entity"] = f"{emp.first_name} {emp.last_name}"
         elif e.entity_type == "payroll_run" and eid in runs:
             names["pay_date"] = format_date(runs[eid].pay_date)
         out.append(

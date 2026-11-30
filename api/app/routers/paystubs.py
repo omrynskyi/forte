@@ -13,7 +13,7 @@ PDF download is NOT here: see routers/paystub_pdfs.py (A-13).
 import uuid
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -21,7 +21,7 @@ from app.auth.deps import Actor, require_employee_self, require_staff
 from app.auth.scoping import get_scoped
 from app.db import get_db
 from app.models import Company, Employee, PayPeriod, PayrollItem, PayrollRun, TimeEntry, Timesheet
-from app.models.enums import PayType, RunState
+from app.models.enums import PayType, RunState, RunType
 from app.paystubs.detail import (
     VISIBLE_STATES,
     build_paystub_detail,
@@ -68,9 +68,15 @@ def my_home(actor: Actor = Depends(require_employee_self()), db: Session = Depen
     period = open_period(db, actor.company_id, today)
     next_pay_date = period.pay_date if period else None
     if next_pay_date is None:
+        # The next pay date that isn't already approved or paid (B2: once Dec 4 is paid, say Dec 18).
+        handled = exists().where(
+            PayrollRun.pay_period_id == PayPeriod.id,
+            PayrollRun.run_type == RunType.REGULAR,
+            PayrollRun.state.in_([RunState.APPROVED, RunState.PROCESSING, RunState.PAID]),
+        )
         next_pay_date = db.scalar(
             select(func.min(PayPeriod.pay_date)).where(
-                PayPeriod.company_id == actor.company_id, PayPeriod.pay_date >= today
+                PayPeriod.company_id == actor.company_id, PayPeriod.pay_date >= today, ~handled
             )
         )
     minutes = None

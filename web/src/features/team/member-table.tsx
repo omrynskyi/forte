@@ -1,17 +1,14 @@
 "use client";
 
-// C-04: "Your team" table (design: Admin-Team). Each row offers only what the server would allow;
+// C-04: the team table (v2 canvas "Team and roles"). Each row offers only what the server would allow;
 // the confirm dialogs live in team-view.tsx.
-import { Button, StatusPill } from "@/components/ui";
+import { Avatar, Button, TABLE, Tag, cx } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 
 import { memberName, roleLabel, rowActions, statusLabel } from "./helpers";
 import type { StaffRoleValue } from "./helpers";
 
 type Member = Schemas["MemberOut"];
-
-const TH = "border-b-2 border-ink px-3 pb-3 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted";
-const TD = "border-b border-line px-3 py-3 align-middle text-base";
 
 export function MemberTable({
   members,
@@ -25,46 +22,57 @@ export function MemberTable({
   onRemove: (member: Member) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse">
+    <div className={TABLE.wrap}>
+      <table className={cx(TABLE.table, "min-w-[640px]")}>
         <caption className="sr-only">Everyone on your team, with their role and status</caption>
         <thead>
           <tr>
-            <th scope="col" className={TH}>
-              Name
+            <th scope="col" className={TABLE.th}>
+              Person
             </th>
-            <th scope="col" className={TH}>
-              Email
-            </th>
-            <th scope="col" className={TH}>
+            <th scope="col" className={TABLE.th}>
               Role
             </th>
-            <th scope="col" className={TH}>
+            <th scope="col" className={TABLE.th}>
               Status
             </th>
-            <th scope="col" className={TH}>
+            <th scope="col" className={TABLE.th}>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {members.map((m) => {
-            const name = memberName(m);
+            // Someone who hasn't accepted their invite is shown by the email they were invited at.
+            const name = m.status === "invited" ? null : memberName(m);
             const actions = rowActions(m, members, selfMembershipId);
             const isSelf = m.id === selfMembershipId;
             const who = name ?? m.email;
+            const former = m.status === "former";
             return (
-              <tr key={m.id}>
-                <td className={TD}>
-                  {name ? <strong>{name}</strong> : <span className="text-ink-muted">No name yet</span>}
-                  {isSelf && <span className="ml-2 text-[13px] text-ink-muted">(you)</span>}
+              <tr key={m.id} className="[&:last-child>td]:border-b-0">
+                <td className={TABLE.td}>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Avatar name={who} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className={cx("font-medium", former ? "text-ink-soft" : "text-ink")}>
+                        {who}
+                        {isSelf && <span className="ml-1.5 text-[13px] font-normal text-ink-muted">(you)</span>}
+                      </span>
+                      {name && <span className="text-note break-all">{m.email}</span>}
+                    </span>
+                  </span>
                 </td>
-                <td className={`${TD} text-ink-soft`}>{m.email}</td>
-                <td className={TD}>{roleLabel(m.role)}</td>
-                <td className={TD}>
-                  <StatusPill current={m.status === "active"}>{statusLabel(m.status)}</StatusPill>
+                <td className={cx(TABLE.td, former && "text-ink-soft")}>{former ? "Read-only" : roleLabel(m.role)}</td>
+                <td className={TABLE.td}>
+                  {/* Normal is quiet, the exception is tagged (TR3). */}
+                  {m.status === "active" ? (
+                    <span className="text-sm text-ink-muted">Active</span>
+                  ) : (
+                    <Tag tone={m.status === "invited" ? "outline" : "quiet"}>{statusLabel(m.status)}</Tag>
+                  )}
                 </td>
-                <td className={TD}>
+                <td className={TABLE.td}>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     {actions.changeTo && (
                       <Button
@@ -86,7 +94,7 @@ export function MemberTable({
                         {m.status === "invited" ? "Cancel invite" : "Remove"}
                       </Button>
                     )}
-                    {actions.note && <span className="max-w-64 text-right text-[13px] leading-[18px] text-ink-muted">{actions.note}</span>}
+                    {actions.note && <span className="max-w-56 text-right text-[13px] leading-[18px] text-ink-muted">{actions.note}</span>}
                   </div>
                 </td>
               </tr>

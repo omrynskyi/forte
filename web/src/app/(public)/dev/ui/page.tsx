@@ -19,7 +19,7 @@ import {
   RadioGroup,
   RunStateTracker,
   Select,
-  StatusPill,
+  Tag,
   Table,
   TextField,
 } from "@/components/ui";
@@ -70,9 +70,9 @@ export default function UiGalleryPage() {
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-12 p-8">
-      <PageHeader eyebrow="Dev" title="UI kit" lead="Every shared primitive, in one place." />
+      <PageHeader title="UI kit" lead="Every shared primitive, in one place." />
 
-      <Section title="Buttons, pills, cards, money">
+      <Section title="Buttons, tags, cards, money">
         <div className="flex flex-wrap gap-3">
           <Button variant="primary">Primary</Button>
           <Button>Secondary</Button>
@@ -80,11 +80,14 @@ export default function UiGalleryPage() {
           <Button disabled>Disabled</Button>
         </div>
         <div className="flex gap-2">
-          <StatusPill>Step</StatusPill>
-          <StatusPill current>Current</StatusPill>
+          <Tag tone="solid">Waiting for you</Tag>
+          <Tag>Paid</Tag>
+          <Tag tone="quiet">Preview</Tag>
         </div>
-        <Card eyebrow="Eyebrow" title="Card title">
-          Gross pay <Money cents={196000} />
+        <Card title="Card title">
+          <p className="m-0">
+            Gross pay <Money cents={196000} />
+          </p>
         </Card>
       </Section>
 

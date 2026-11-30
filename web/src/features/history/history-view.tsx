@@ -1,6 +1,6 @@
 "use client";
 /**
- * History and audit (C-11, design: Admin-History): payroll history and the audit trail in one
+ * History (C-11, v2 canvas "Audit log" / "Payroll history"): payroll history and the audit trail in one
  * place, as two tabs kept in the URL (`?tab=runs|audit`) so a link lands on the right one.
  * Admins see both; Payroll Managers get the same page with only their own audit entries (the API
  * narrows it). The page is an exception to "/admin is Admin-only"; see staff-nav.ts.
@@ -38,19 +38,18 @@ function History() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-10">
+    <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="History and audit"
-        title="Every run, every change"
+        title="History"
         lead={
           isManager
-            ? "Payroll runs, and the changes you made. Past payrolls stay exactly as they were approved."
-            : "Past payrolls stay exactly as they were approved. Corrections show up as their own runs."
+            ? "Every payroll, and every change you made. Entries can't be edited or deleted."
+            : "Every payroll, and every change to pay, bank details, roles and approvals. Entries can't be edited or deleted."
         }
       />
 
-      <div className="flex flex-col gap-8">
-        <div role="tablist" aria-label="History and audit" className="flex gap-1 border-b-2 border-line">
+      <div className="flex flex-col gap-6">
+        <div role="tablist" aria-label="History" className="flex gap-6 border-b border-line">
           {TABS.map((t) => {
             const on = t.id === tab;
             return (
@@ -74,8 +73,8 @@ function History() {
                   }
                 }}
                 className={cx(
-                  "-mb-0.5 min-h-11 border-b-2 px-4 text-base transition-colors",
-                  on ? "border-ink font-bold text-ink" : "border-transparent text-ink-soft hover:text-ink",
+                  "-mb-px min-h-11 border-b-2 text-[15px] font-medium transition-colors",
+                  on ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink",
                 )}
               >
                 {t.label}

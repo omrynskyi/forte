@@ -19,7 +19,7 @@ export type AuditEntry = S["AuditEntryOut"];
 export type HistoryTab = "runs" | "audit";
 
 export const TABS: ReadonlyArray<{ id: HistoryTab; label: string }> = [
-  { id: "runs", label: "Payroll history" },
+  { id: "runs", label: "Payroll" },
   { id: "audit", label: "Audit log" },
 ];
 
@@ -130,6 +130,18 @@ const TIME_PT = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
+const DAY_PT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/** The Pacific calendar day an entry belongs to, as a group heading: "Mon, Nov 9". */
+export function auditDay(iso: string): string {
+  return DAY_PT.format(new Date(iso));
+}
+
 /** An ISO instant in Pacific time: { date: "Nov 9, 2026", time: "9:12 AM PT" }. */
 export function formatAuditTime(iso: string): { date: string; time: string } {
   const at = new Date(iso);
@@ -170,9 +182,9 @@ export function diffRows(before: Bag, after: Bag): DiffRow[] {
   });
 }
 
-/** Whether an entry has anything worth expanding. */
+/** Whether an entry has a real before/after difference to show (HA4: a sign-in has none). */
 export function hasDetail(entry: Pick<AuditEntry, "before" | "after">): boolean {
-  return Object.keys(entry.before ?? {}).length > 0 || Object.keys(entry.after ?? {}).length > 0;
+  return diffRows(entry.before, entry.after).some((r) => r.changed);
 }
 
 /** Only the fields that changed; if nothing differs (a "revealed" style entry) show them all. */

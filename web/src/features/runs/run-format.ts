@@ -15,7 +15,7 @@ export type PayPeriod = S["PayPeriodOut"];
 
 export const RUN_TYPE_LABEL: Record<RunType, string> = {
   regular: "Regular",
-  bonus: "Off-cycle",
+  bonus: "Paid outside the schedule",
   correction: "Correction",
   final: "Final paycheck",
 };
@@ -29,6 +29,28 @@ export const RUN_STATE_LABEL: Record<RunState, string> = {
   failed: "Payment failed",
   cancelled: "Cancelled",
 };
+
+/**
+ * A run's status as a tag (v2 canvas). Solid = someone has to act; outline = settled; quiet =
+ * background. Normal states are quiet and exceptions are loud (G6).
+ */
+export function runStatusTag(state: RunState): { label: string; tone: "solid" | "outline" | "quiet" } {
+  switch (state) {
+    case "draft":
+      return { label: "Draft", tone: "quiet" };
+    case "submitted":
+      return { label: "Waiting for approval", tone: "solid" };
+    case "approved":
+    case "processing":
+      return { label: "Sending payment", tone: "outline" };
+    case "paid":
+      return { label: "Paid", tone: "outline" };
+    case "failed":
+      return { label: "Payment failed", tone: "solid" };
+    case "cancelled":
+      return { label: "Cancelled", tone: "quiet" };
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Dates. The API sends calendar dates as "YYYY-MM-DD"; format them in UTC so the browser's time
@@ -48,6 +70,11 @@ const MONTH_DAY = fmt({ month: "long", day: "numeric" });
 /** "2026-11-13" -> "Nov 13, 2026" */
 export function formatDate(iso: string): string {
   return SHORT_YEAR.format(utcDate(iso));
+}
+
+/** "2026-11-13" -> "Nov 13" */
+export function formatShortDate(iso: string): string {
+  return SHORT.format(utcDate(iso));
 }
 
 /** "2026-11-13" -> "Friday, Nov 13, 2026" */
@@ -102,7 +129,7 @@ export function liveRunId(period: PayPeriod): string | null {
 // ---------------------------------------------------------------------------------------------
 // Items
 
-/** "Salary, per pay period" or "80.0 hours at $24.50". `money` is formatCents (injected for tests). */
+/** "Salary" or "80.0 hours at $24.50". `money` is formatCents (injected for tests). */
 export function payBasis(
   item: Pick<RunItem, "pay_type" | "minutes" | "rate_cents">,
   money: (cents: number) => string,
@@ -111,7 +138,7 @@ export function payBasis(
   if (item.pay_type === "hourly") {
     return `${hours(item.minutes ?? 0)} hours at ${money(item.rate_cents)}`;
   }
-  return "Salary, per pay period";
+  return "Salary";
 }
 
 export type ItemTotals = { gross: number; withheld: number; net: number; employerCost: number };
@@ -157,7 +184,11 @@ export function blockerReason(b: { employee_name: string; missing: readonly stri
   return `${b.employee_name} is left out. They still need ${joinList(needs)}.`;
 }
 
-export type Check = { ok: boolean; text: string };
+/**
+ * "Before you submit", ordered by what matters (R2): a blocker first, then one line for everyone
+ * who's left out (R3), then what's fine. `kind` drives the weight: blockers bold, FYIs muted.
+ */
+export type Check = { kind: "blocker" | "fyi" | "ok"; text: string };
 
 type CheckInput = {
   timesheets_unapproved: number;
@@ -165,23 +196,41 @@ type CheckInput = {
   blockers: ReadonlyArray<{ employee_name: string; missing: readonly string[] }>;
 };
 
+/** "Rosa Delgado and Sam Whitfield aren't in this payroll. They haven't finished onboarding." */
+export function leftOutLine(blockers: CheckInput["blockers"]): string | null {
+  if (blockers.length === 0) return null;
+  const onboarding = blockers.filter((b) => !b.missing.includes("inactive")).map((b) => b.employee_name);
+  const former = blockers.filter((b) => b.missing.includes("inactive")).map((b) => b.employee_name);
+  const parts: string[] = [];
+  if (onboarding.length > 0) {
+    parts.push(
+      `${joinList(onboarding)} ${onboarding.length === 1 ? "isn't" : "aren't"} in this payroll. ${onboarding.length === 1 ? "They haven't" : "They haven't"} finished onboarding.`,
+    );
+  }
+  if (former.length > 0) {
+    parts.push(`${joinList(former)} ${former.length === 1 ? "is" : "are"} left out because ${former.length === 1 ? "they're" : "they're"} no longer employed.`);
+  }
+  return parts.join(" ");
+}
+
 export function submitChecks(run: CheckInput): Check[] {
   const checks: Check[] = [];
   const n = run.timesheets_unapproved;
-  checks.push(
-    n === 0
-      ? { ok: true, text: "Every hourly timesheet is approved." }
-      : {
-          ok: false,
-          text: `${n === 1 ? "1 hourly timesheet isn't" : `${n} hourly timesheets aren't`} approved yet, so those hours aren't in this preview. Approve them on Timesheets, then recalculate.`,
-        },
-  );
-  checks.push(
-    run.employee_count > 0
-      ? { ok: true, text: `${people(run.employee_count)} ${run.employee_count === 1 ? "is" : "are"} ready to be paid.` }
-      : { ok: false, text: "Nobody is ready to be paid yet, so this run can't be submitted." },
-  );
-  for (const b of run.blockers) checks.push({ ok: false, text: blockerReason(b) });
+  if (n > 0) {
+    checks.push({
+      kind: "blocker",
+      text: `${n === 1 ? "1 hourly timesheet isn't" : `${n} hourly timesheets aren't`} approved yet, so those hours aren't in this preview. Approve them, then recalculate.`,
+    });
+  }
+  if (run.employee_count === 0) {
+    checks.push({ kind: "blocker", text: "Nobody is ready to be paid yet, so this payroll can't be submitted." });
+  }
+  const leftOut = leftOutLine(run.blockers);
+  if (leftOut) checks.push({ kind: "fyi", text: leftOut });
+  if (n === 0) checks.push({ kind: "ok", text: "Every hourly timesheet is approved." });
+  if (run.employee_count > 0) {
+    checks.push({ kind: "ok", text: `${people(run.employee_count)} ${run.employee_count === 1 ? "is" : "are"} ready to be paid.` });
+  }
   return checks;
 }
 
@@ -209,27 +258,27 @@ export function canRecalculate(run: { state: RunState; run_type: RunType }): boo
 // Errors in plain language. Every API error is {"detail": {"code", "message", ...}}.
 
 const MESSAGES: Record<string, string> = {
-  run_exists: "A payroll run already exists for this pay period. Open it from the list instead.",
-  pay_period_required: "Choose a pay period before creating a run.",
-  run_not_editable: "Only a draft run can be recalculated. Return it to draft first.",
-  run_not_draft: "Only a draft run can be changed. Return it to draft first.",
-  illegal_transition: "This run changed since you opened it, so that step isn't available anymore. The page now shows its current state.",
-  empty_run: "Nobody is in this run yet, so it can't be submitted. Finish onboarding or approve timesheets, then recalculate.",
-  separation_of_duties: "You submitted this run, so a different Admin has to approve it.",
-  self_approval_forbidden: "You submitted this run, so a different Admin has to approve it.",
+  run_exists: "This pay period already has a payroll. Open it from the list instead.",
+  pay_period_required: "Choose a pay period before starting payroll.",
+  run_not_editable: "Only a draft payroll can be recalculated. Return it to draft first.",
+  run_not_draft: "Only a draft payroll can be changed. Return it to draft first.",
+  illegal_transition: "This payroll changed since you opened it, so that step isn't available anymore. The page now shows where it is.",
+  empty_run: "Nobody is in this payroll yet, so it can't be submitted. Finish onboarding or approve timesheets, then recalculate.",
+  separation_of_duties: "You submitted this payroll, so a different Admin has to approve it.",
+  self_approval_forbidden: "You submitted this payroll, so a different Admin has to approve it.",
   past_cutoff: "The approval deadline for this pay period has passed. The paycheck may be late.",
   unapproved_timesheets: "Some hourly timesheets aren't approved yet. Approve them on Timesheets, then recalculate.",
   missing_tax_profile: "Someone in this run hasn't finished their tax withholding forms.",
   tax_unavailable: "We couldn't reach the tax calculator, so nothing changed. Try again in a minute.",
   payments_unavailable: "The payments provider isn't responding. Nothing was paid; try again shortly.",
-  timesheet_locked: "These hours are locked because the run was submitted.",
+  timesheet_locked: "These hours are locked because the payroll was submitted.",
   unauthorized: "Your session has ended. Sign in again to continue.",
 };
 
 // Generic codes whose API message is more specific than anything we could say here.
 const FALLBACK_ONLY: Record<string, string> = {
   forbidden: "You don't have permission to do that.",
-  not_found: "We couldn't find that payroll run.",
+  not_found: "We couldn't find that payroll.",
   conflict: "That can't be done right now.",
 };
 

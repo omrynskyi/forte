@@ -21,6 +21,7 @@ from app.models import (
     User,
 )
 from app.models.enums import MembershipStatus, Role
+from app.names import name_from_email
 from app.services.readiness import current_compensation
 from tests import factories as f
 
@@ -60,7 +61,9 @@ def test_manager_creates_employee_with_compensation_and_invite(client, db, staff
     assert data["role"] == "employee"
     assert data["compensation"]["amount_cents"] == 2450
     assert data["compensation"]["is_current"] is True
-    assert data["compensation"]["set_by_name"] == db.get(User, manager.user_id).email
+    assert data["compensation"]["set_by_name"] == name_from_email(
+        db.get(User, manager.user_id).email
+    )
     assert data["ready"] is False
     assert set(data["missing"]) == {"personal_info", "withholding", "bank_account"}
     assert data["address"] is None

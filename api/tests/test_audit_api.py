@@ -74,7 +74,7 @@ def test_admin_sees_all_with_names(client, db, as_actor):
     assert len(rows) == 3
     summaries = [x["summary"] for x in rows]
     assert "Ana Lindqvist added Ana Lindqvist as an employee." in summaries
-    assert any(s.startswith("pm@larkspur.example submitted payroll for ") for s in summaries)
+    assert any(s.startswith("Pm submitted payroll for ") for s in summaries)
     assert rows[0]["actor_name"] is None  # newest first: the system entry
     assert {x["actor_role"] for x in rows} == {None, "admin", "payroll_manager"}
 

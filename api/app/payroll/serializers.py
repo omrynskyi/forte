@@ -14,6 +14,7 @@ from app.auth.deps import Actor
 from app.auth.scoping import get_scoped, scoped
 from app.models import Employee, Membership, PayPeriod, PayrollItem, PayrollRun, Timesheet, User
 from app.models.enums import EmploymentStatus, PayType, RunState, RunType
+from app.names import name_from_email
 from app.payroll.builder import employee_taxes_cents
 from app.payroll.state_machine import allowed_actions_for
 from app.schemas.runs import (
@@ -73,7 +74,7 @@ def _member_name(db: Session, member_id, actor: Actor) -> str | None:
     if member.employee_id:
         employee = get_scoped(db, Employee, member.employee_id, actor)
         return f"{employee.first_name} {employee.last_name}"
-    return db.get(User, member.user_id).email
+    return name_from_email(db.get(User, member.user_id).email)
 
 
 def build_run_detail(db: Session, run: PayrollRun, actor: Actor) -> RunDetail:

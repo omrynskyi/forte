@@ -17,7 +17,7 @@ import uuid
 
 from fastapi import APIRouter, Depends
 from fastapi.routing import APIRoute
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import audit, clock
@@ -27,6 +27,7 @@ from app.db import get_db
 from app.errors import AppError, Conflict, Forbidden
 from app.models import Employee, Membership, PayPeriod, PayrollRun, TimeEntry, Timesheet, User
 from app.models.enums import EmploymentStatus, PayType, Role, RunState, RunType, TimesheetStatus
+from app.names import name_from_email
 from app.schemas.common import PayPeriodOut
 from app.schemas.timesheets import ReviewIn, TimeEntryOut, TimesheetEntriesPut, TimesheetOut
 from app.services.readiness import current_compensation
@@ -213,9 +214,20 @@ def _my_period(db: Session, actor: Actor) -> tuple[Employee, PayPeriod]:
         raise Conflict("Only employees with a current hourly rate log hours.", code="not_hourly")
     if employee.status != EmploymentStatus.ACTIVE:
         raise Forbidden("Only active employees can log hours.")
-    period = open_period(db, actor.company_id, clock.today_pacific())
+    today = clock.today_pacific()
+    period = open_period(db, actor.company_id, today)
     if period is None:
-        raise Conflict("There is no open pay period for logging hours.", code="no_open_period")
+        # Say when the next one starts, so the employee knows when to come back.
+        next_start = db.scalar(
+            select(func.min(PayPeriod.start_date)).where(
+                PayPeriod.company_id == actor.company_id, PayPeriod.start_date > today
+            )
+        )
+        raise Conflict(
+            "There is no open pay period for logging hours.",
+            code="no_open_period",
+            next_start_date=next_start.isoformat() if next_start else None,
+        )
     run = _lock_period(db, period, actor)
     if run and run.state != RunState.DRAFT:
         raise _locked()
@@ -296,7 +308,7 @@ def _out(db: Session, sheet: Timesheet, actor: Actor) -> TimesheetOut:
             reviewer = get_scoped(db, Employee, member.employee_id, actor)
             reviewer_name = f"{reviewer.first_name} {reviewer.last_name}"
         else:
-            reviewer_name = db.get(User, member.user_id).email
+            reviewer_name = name_from_email(db.get(User, member.user_id).email)
     editable = (
         actor.employee_id == employee.id
         and not actor.is_former

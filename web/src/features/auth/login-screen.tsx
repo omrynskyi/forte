@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-import { Banner, Button, TextField } from "@/components/ui";
+import { Banner, Button, LINK, TextField } from "@/components/ui";
 import { $api, apiErrorMessage } from "@/lib/api/client";
 
 import { AuthShell } from "./auth-shell";
@@ -52,9 +52,8 @@ export function LoginScreen() {
     <AuthShell>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <p className="eyebrow">Sign in</p>
-          <h1 className="text-title m-0">Sign in to Forté.</h1>
-          <p className="m-0 text-base text-ink-soft">There&rsquo;s no password to remember. We email you a link.</p>
+          <h1 className="text-title m-0">Sign in to Forté</h1>
+          <p className="m-0 text-base text-ink-soft">We&rsquo;ll email you a one-time link. There&rsquo;s no password to remember.</p>
         </div>
 
         <form onSubmit={onSubmit} className="flex flex-col gap-6">
@@ -72,21 +71,20 @@ export function LoginScreen() {
             error={requestLink.isError ? apiErrorMessage(requestLink.error) : undefined}
           />
           <div>
-            <Button type="submit" variant="primary" disabled={requestLink.isPending || !email.trim()}>
+            <Button type="submit" variant="primary" block disabled={requestLink.isPending || !email.trim()}>
               {requestLink.isPending ? "Sending…" : "Email me a sign-in link"}
             </Button>
           </div>
         </form>
 
         <div className="flex flex-col gap-1 border-t border-line pt-6">
-          <p className="m-0 text-base text-ink-soft">New to Forté?</p>
-          <Link
-            href="/setup"
-            className="inline-flex min-h-11 items-center self-start font-bold text-ink underline underline-offset-3"
-          >
-            Set up your company
-          </Link>
-          <p className="text-note m-0">Sandbox. No real money moves.</p>
+          <p className="m-0 text-sm text-ink-soft">
+            New to Forté?{" "}
+            <Link href="/setup" className={LINK}>
+              Set up your company
+            </Link>
+          </p>
+          <p className="text-note m-0">Links work once and expire after 15 minutes. Sandbox: no real money moves.</p>
         </div>
       </div>
     </AuthShell>
@@ -111,10 +109,9 @@ function CheckYourEmail({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3" aria-live="polite">
-        <p className="eyebrow">Sign in</p>
-        <h1 className="text-title m-0">Check your email.</h1>
+        <h1 className="text-title m-0">Check your email</h1>
         <p className="text-lead m-0">
-          If that email has an account, we sent a sign-in link to <span className="font-semibold break-all">{email}</span>.
+          If that email has an account, we sent a sign-in link to <span className="font-medium text-ink break-all">{email}</span>.
         </p>
         <p className="m-0 text-base text-ink-soft">
           Open it on this device and you&rsquo;re in. The link works once and expires in 15 minutes.
@@ -130,7 +127,7 @@ function CheckYourEmail({
       {devEnabled && (
         <Banner tone="preview" title="Development">
           Email is caught locally.{" "}
-          <a href={MAILPIT_URL} target="_blank" rel="noreferrer" className="font-bold text-ink underline underline-offset-3">
+          <a href={MAILPIT_URL} target="_blank" rel="noreferrer" className={LINK}>
             Open Mailpit
           </a>{" "}
           to find the link.

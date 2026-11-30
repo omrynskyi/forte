@@ -1,56 +1,133 @@
 "use client";
 /**
- * Page furniture and feedback (W-01): PageHeader, Banner, EmptyState, LoadingState, ErrorState,
- * ConfirmDialog (native <dialog>), Table. Grayscale; only alert uses the --alert token (D28).
+ * Page furniture and feedback (W-01, restyled to the v2 canvas): PageHeader, Banner, EmptyState,
+ * LoadingState, ErrorState, ConfirmDialog (native <dialog>), Table. Grayscale; only alert uses the
+ * --alert token (D28).
  */
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
+
+import Link from "next/link";
 
 import { apiErrorMessage } from "@/lib/api/client";
 
 import { cx } from "./cx";
 import { Button } from "./index";
 
+export type BackLink = { href: string; label: string };
+
+/**
+ * Title, one muted lead line, and the page's primary actions on the right. No eyebrow: the nav
+ * already says where you are. Nested pages pass `back` ("← Payroll") instead.
+ */
 export function PageHeader({
-  eyebrow,
+  back,
   title,
   lead,
   actions,
+  aside,
 }: {
-  eyebrow?: string;
+  back?: BackLink;
   title: string;
-  lead?: string;
+  lead?: ReactNode;
   actions?: ReactNode;
+  /** Something shown before the title block, like an avatar. */
+  aside?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-col gap-2">
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="text-title m-0">{title}</h1>
-        {lead && <p className="text-lead m-0">{lead}</p>}
+    <header className="flex flex-col gap-4">
+      {back && <BackCrumb {...back} />}
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="flex min-w-0 flex-[1_1_480px] items-center gap-5">
+          {aside}
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="text-title m-0">{title}</h1>
+            {lead && <div className="text-lead m-0">{lead}</div>}
+          </div>
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
       </div>
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
     </header>
+  );
+}
+
+export function BackCrumb({ href, label }: BackLink) {
+  return (
+    <Link href={href} className="inline-flex min-h-8 items-center gap-1.5 self-start text-sm font-medium text-ink-muted hover:text-ink">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M15 6l-6 6 6 6" />
+      </svg>
+      {label}
+    </Link>
   );
 }
 
 export type BannerTone = "info" | "preview" | "warning" | "alert";
 
-const BANNER: Record<BannerTone, { box: string; label: string }> = {
-  info: { box: "border-line bg-paper-alt", label: "Note" },
-  preview: { box: "border-dashed border-ink bg-card", label: "Preview" },
-  warning: { box: "border-ink bg-paper-alt", label: "Heads up" },
-  alert: { box: "border-alert bg-card", label: "Problem" },
+const BANNER_LABEL: Record<BannerTone, string> = {
+  info: "Note",
+  preview: "Preview",
+  warning: "Heads up",
+  alert: "Problem",
 };
 
-/** `alert` uses role="alert"; the others role="status". The label word keeps meaning out of color alone. */
-export function Banner({ tone = "info", title, children }: { tone?: BannerTone; title?: string; children?: ReactNode }) {
-  const t = BANNER[tone];
+function BannerIcon({ tone }: { tone: BannerTone }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    className: "mt-0.5 shrink-0",
+  };
+  if (tone === "alert" || tone === "warning") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l9.5 17h-19z" />
+        <path d="M12 10v4M12 17.5h.01" />
+      </svg>
+    );
+  }
+  if (tone === "preview") {
+    return (
+      <svg {...common}>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    );
+  }
   return (
-    <div role={tone === "alert" ? "alert" : "status"} className={cx("flex flex-col gap-1 rounded-md border-2 p-4", t.box)}>
-      <p className={cx("eyebrow", tone === "alert" && "text-alert")}>{t.label}</p>
-      {title && <p className="m-0 text-base font-semibold text-ink">{title}</p>}
-      {children && <div className="text-base text-ink-soft">{children}</div>}
+    <svg {...common}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v5M12 16h.01" />
+    </svg>
+  );
+}
+
+/**
+ * A callout: icon + a bold line + body. The icon and its screen-reader word keep meaning out of
+ * color alone. `alert` uses role="alert" and the --alert edge; the others role="status".
+ */
+export function Banner({ tone = "info", title, children }: { tone?: BannerTone; title?: string; children?: ReactNode }) {
+  return (
+    <div
+      role={tone === "alert" ? "alert" : "status"}
+      className={cx(
+        "flex items-start gap-3 rounded-md p-4",
+        tone === "alert" ? "border border-alert bg-card text-alert" : "bg-paper-alt text-ink",
+        tone === "preview" && "border border-dashed border-line-strong bg-card",
+      )}
+    >
+      <BannerIcon tone={tone} />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="sr-only">{BANNER_LABEL[tone]}: </span>
+        {title && <p className="m-0 text-[15px] font-medium text-ink">{title}</p>}
+        {children && <div className="text-sm text-ink-soft">{children}</div>}
+      </div>
     </div>
   );
 }
@@ -74,11 +151,11 @@ export function EmptyState({
   level?: HeadingLevel;
 }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-md bg-paper-alt p-8">
-      <Heading level={level} className="text-heading m-0">
+    <div className="flex flex-col items-start gap-2 rounded-md bg-paper-alt p-6">
+      <Heading level={level} className="text-subtitle m-0">
         {title}
       </Heading>
-      {children && <div className="text-base text-ink-soft">{children}</div>}
+      {children && <div className="text-[15px] text-ink-soft">{children}</div>}
       {action}
     </div>
   );
@@ -87,7 +164,7 @@ export function EmptyState({
 export function LoadingState({ label = "Loading" }: { label?: string }) {
   return (
     <div role="status" className="flex items-center gap-3 p-8 text-base text-ink-muted">
-      <span aria-hidden className="size-4 animate-pulse rounded-full bg-mark" />
+      <span aria-hidden className="size-3 animate-pulse rounded-full bg-mark" />
       {label}…
     </div>
   );
@@ -106,8 +183,8 @@ export function ErrorState({
   level?: HeadingLevel;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-md border-2 border-alert bg-card p-6">
-      <Heading level={level} className="text-heading m-0">
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-alert bg-card p-6">
+      <Heading level={level} className="text-subtitle m-0">
         {title}
       </Heading>
       <p className="m-0 text-base text-ink-soft">{apiErrorMessage(error)}</p>
@@ -124,6 +201,7 @@ export function ConfirmDialog({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   busy,
+  footnote,
   onConfirm,
   onCancel,
 }: {
@@ -133,6 +211,8 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
+  /** Shown beside the buttons, e.g. "This can't be undone." */
+  footnote?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -152,14 +232,15 @@ export function ConfirmDialog({
         e.preventDefault(); // the parent owns `open`
         onCancel();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-md border border-line-soft bg-card p-6 text-ink shadow-card backdrop:bg-black/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100vw-2rem))] rounded-lg border border-line bg-card p-6 text-ink backdrop:bg-black/40"
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         <h2 id={titleId} className="text-heading m-0">
           {title}
         </h2>
-        {children && <div className="text-base text-ink-soft">{children}</div>}
-        <div className="flex justify-end gap-3">
+        {children && <div className="text-[15px] text-ink-soft">{children}</div>}
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
+          {footnote && <p className="m-0 mr-auto flex-[1_1_12rem] text-sm font-medium text-ink">{footnote}</p>}
           <Button onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </Button>
@@ -175,6 +256,8 @@ export function ConfirmDialog({
 export type TableColumn<Row> = {
   key: string;
   header: string;
+  /** Hide the header text visually (it stays for screen readers). */
+  hideHeader?: boolean;
   /** Right-align with tabular numbers (money, hours). */
   numeric?: boolean;
   /** Secondary text color. */
@@ -182,70 +265,78 @@ export type TableColumn<Row> = {
   cell: (row: Row) => ReactNode;
 };
 
-/** Header style from Admin-Approve (`.tbl`). `total` is the heavier bottom row, keyed by column key. */
+/** Table classes shared with the hand-built tables (timesheets, team, audit) so they all match. */
+export const TABLE = {
+  /** Wrapper: the card edge. `relative` keeps sr-only text inside the scroll box (no sideways page scroll). */
+  wrap: "relative overflow-x-auto rounded-lg border border-line bg-card",
+  table: "w-full border-collapse text-[15px] leading-[1.45] text-ink",
+  th: "whitespace-nowrap border-b border-line bg-paper-alt px-4 py-3 text-left text-[13px] font-medium text-ink-muted",
+  td: "border-b border-line px-4 py-4 align-middle",
+  /** The footer total row: one hairline above, gray ground. */
+  foot: "border-t border-line-strong bg-paper-alt px-4 py-4 font-medium",
+} as const;
+
+/** One table style everywhere: inside a card, gray header row, hairlines, a gray total row. */
 export function Table<Row>({
   caption,
   columns,
   rows,
   rowKey,
   total,
+  minWidth = 640,
+  marked,
 }: {
   caption: string;
   columns: Array<TableColumn<Row>>;
   rows: Row[];
   rowKey: (row: Row) => string;
   total?: Record<string, ReactNode>;
+  /** Below this width the table scrolls inside its card. */
+  minWidth?: number;
+  /** Rows that need attention get a thin ink edge on the left. */
+  marked?: (row: Row) => boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse">
+    <div className={TABLE.wrap}>
+      <table className={TABLE.table} style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th
-                key={c.key}
-                scope="col"
-                className={cx(
-                  "border-b-2 border-ink px-3 pb-3 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted",
-                  c.numeric && "text-right",
-                )}
-              >
-                {c.header}
+              <th key={c.key} scope="col" className={cx(TABLE.th, c.numeric && "text-right")}>
+                {c.hideHeader ? <span className="sr-only">{c.header}</span> : c.header}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={rowKey(row)}>
-              {columns.map((c) => (
-                <td
-                  key={c.key}
-                  className={cx(
-                    "border-b border-line px-3 py-4 align-top text-base",
-                    c.numeric && "num text-right",
-                    c.muted ? "text-ink-soft" : "text-ink",
-                  )}
-                >
-                  {c.cell(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const mark = marked?.(row) ?? false;
+            return (
+              <tr key={rowKey(row)} className="[&:last-child>td]:border-b-0">
+                {columns.map((c, i) => (
+                  <td
+                    key={c.key}
+                    className={cx(
+                      TABLE.td,
+                      c.numeric && "num text-right",
+                      c.muted ? "text-ink-soft" : "text-ink",
+                      mark && "bg-paper-alt/60",
+                      mark && i === 0 && "shadow-[inset_2px_0_0_var(--ink)]",
+                    )}
+                  >
+                    {c.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
         {total && (
           <tfoot>
             <tr>
-              {columns.map((c, i) => (
-                <td
-                  key={c.key}
-                  className={cx(
-                    "text-total border-t-2 border-ink px-3 py-4 text-left",
-                    i === 0 && "font-semibold",
-                    c.numeric && "num text-right",
-                  )}
-                >
+              {columns.map((c) => (
+                <td key={c.key} className={cx(TABLE.foot, c.numeric && "num text-right")}>
                   {total[c.key]}
                 </td>
               ))}

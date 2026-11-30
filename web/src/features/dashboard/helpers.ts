@@ -5,7 +5,7 @@
  * components/countdown-state.ts; this file never re-decides them.
  */
 import type { components } from "../../lib/api/schema";
-import { blockerReason, formatLongDate, formatMonthDay } from "../runs/run-format.ts";
+import { formatCutoff, formatLongDate } from "../runs/run-format.ts";
 
 type S = components["schemas"];
 export type Dashboard = S["DashboardOut"];
@@ -17,13 +17,13 @@ export const DASHBOARD_REFETCH = { refetchInterval: 30_000, refetchOnWindowFocus
 // ---------------------------------------------------------------------------------------------
 // Run card
 
-export type RunCta = { label: "Create run" | "Review and approve" | "View"; href: string };
+export type RunCta = { label: "Start payroll" | "Review and approve" | "Open payroll"; href: string };
 
-/** No run (or a cancelled one) -> Create run; submitted -> Review and approve; anything else -> View. */
+/** No run (or a cancelled one) -> Start payroll; submitted -> Review and approve; else -> Open payroll. */
 export function runCta(run: { id: string; state: RunStateName } | null): RunCta {
-  if (!run || run.state === "cancelled") return { label: "Create run", href: "/payroll" };
+  if (!run || run.state === "cancelled") return { label: "Start payroll", href: "/payroll" };
   const href = `/payroll/runs/${run.id}`;
-  return run.state === "submitted" ? { label: "Review and approve", href } : { label: "View", href };
+  return run.state === "submitted" ? { label: "Review and approve", href } : { label: "Open payroll", href };
 }
 
 const HANDLED: ReadonlySet<string> = new Set(["approved", "processing", "paid"]);
@@ -33,54 +33,94 @@ export function isHandled(state: RunStateName | null | undefined): boolean {
   return !!state && HANDLED.has(state);
 }
 
-/** "Payroll for November 13", or a plain title when no pay period exists yet. */
-export function pageTitle(d: Pick<Dashboard, "next_period">): string {
-  return d.next_period ? `Payroll for ${formatMonthDay(d.next_period.pay_date)}` : "Payroll";
+/** "Friday, Nov 13" (no year) from an API calendar date. */
+export function payDayLabel(iso: string): string {
+  return formatLongDate(iso).split(",").slice(0, 2).join(",");
 }
 
-/** One sentence under the title that says what to do next. */
-export function pageLead(d: Pick<Dashboard, "next_period" | "current_run" | "at_risk">): string {
-  if (!d.next_period) return "No pay period is open yet. Finish company setup to start payroll.";
-  const payDay = formatLongDate(d.next_period.pay_date).split(",").slice(0, 2).join(",");
+/** "Payroll for Friday, Nov 13", or a plain title when no pay period exists yet. */
+export function pageTitle(d: Pick<Dashboard, "next_period">): string {
+  return d.next_period ? `Payroll for ${payDayLabel(d.next_period.pay_date)}` : "Payroll";
+}
+
+/** A lead sentence with its one actionable fact pulled out, so the page can set the fact in bold (G7). */
+export type Lead = { before: string; fact: string | null; after: string };
+
+const lead = (before: string, fact: string | null = null, after = ""): Lead => ({ before, fact, after });
+
+/** One line under the title: the deadline (the one fact you can act on), or what happened. */
+export function pageLead(d: Pick<Dashboard, "next_period" | "current_run" | "at_risk" | "cutoff_at">): Lead {
+  if (!d.next_period) return lead("No pay period is open yet. Finish company setup to start payroll.");
+  if (d.at_risk) return lead("The cutoff has passed and payroll isn't approved. Act now to keep paychecks on time.");
+  const cutoff = d.cutoff_at ? formatCutoff(d.cutoff_at) : null;
   const state = d.current_run?.state ?? null;
-  if (d.at_risk) return "The cutoff has passed and payroll isn't approved. Act now to keep your team's paychecks on time.";
   switch (state) {
     case null:
     case "cancelled":
-      return `Your team is paid on ${payDay}. Create the run so it's ready to approve.`;
+      return cutoff ? lead("Approve by ", cutoff, ". Start the payroll so it's ready in time.") : lead("Start the payroll so it's ready in time.");
     case "draft":
-      return `Your team is paid on ${payDay}. The run is still a draft, so it needs to be submitted before you can approve it.`;
+      return cutoff ? lead("It's still a draft. Approve by ", cutoff, ".") : lead("It's still a draft.");
     case "submitted":
-      return `Your team is paid on ${payDay}. The run is prepared and waiting for you.`;
+      return cutoff ? lead("It's waiting for you. Approve by ", cutoff, ".") : lead("It's waiting for you.");
     case "approved":
     case "processing":
-      return `Approved. Your team is paid on ${payDay}.`;
+      return lead("Approved. The money is on its way for ", payDayLabel(d.next_period.pay_date), ".");
     case "paid":
-      return `Paid. Your team's money went out for ${payDay}.`;
+      return lead("Paid. Your team's money went out for ", payDayLabel(d.next_period.pay_date), ".");
     case "failed":
-      return "The payment didn't go through. Open the run to see what happened and try again.";
+      return lead("The payment didn't go through. Open the payroll to retry it.");
   }
 }
 
-/** Plain sentence under the run tracker. */
-export function runStateNote(run: Pick<Dashboard, "current_run">["current_run"], formatWhen: (iso: string) => string): string {
-  if (!run || run.state === "cancelled") return "Payroll for this period hasn't been started yet.";
+/** The run card's heading: where the run is, in words (G5). */
+export function runStatusTitle(run: Pick<Dashboard, "current_run">["current_run"]): string {
+  if (!run || run.state === "cancelled") return "Not started yet";
   switch (run.state) {
     case "draft":
-      return "This run is a draft. Hours aren't locked until it's submitted.";
+      return "Draft, not submitted yet";
     case "submitted":
-      return run.submitted_at
-        ? `Submitted on ${formatWhen(run.submitted_at)}. Hours are locked.`
-        : "Submitted. Hours are locked.";
+      return "Waiting for your approval";
     case "approved":
-      return run.approved_at ? `Approved on ${formatWhen(run.approved_at)}.` : "Approved.";
+      return "Approved";
+    case "processing":
+      return "Sending payment";
+    case "paid":
+      return "Paid";
+    case "failed":
+      return "Payment failed";
+  }
+}
+
+/** Plain sentence at the foot of the run card: what happens next, said once. */
+export function runStateNote(run: Pick<Dashboard, "current_run">["current_run"], formatWhen: (iso: string) => string): string {
+  if (!run || run.state === "cancelled") return "Payroll for this period hasn't been started yet.";
+  const who = plural(run.employee_count, "person", "people");
+  switch (run.state) {
+    case "draft":
+      return `A Payroll Manager submits it, then you approve it. ${who}.`;
+    case "submitted":
+      return run.submitted_at ? `Submitted ${formatWhen(run.submitted_at)}. Hours are locked. ${who}.` : `Submitted. Hours are locked. ${who}.`;
+    case "approved":
+      return run.approved_at ? `Approved ${formatWhen(run.approved_at)}.` : "Approved.";
     case "processing":
       return "Payments are on the way to your team.";
     case "paid":
-      return run.paid_at ? `Paid on ${formatWhen(run.paid_at)}.` : "Paid.";
+      return run.paid_at ? `Paid ${formatWhen(run.paid_at)}. Paystubs are ready.` : "Paid. Paystubs are ready.";
     case "failed":
-      return "The payment failed. Nothing was lost; you can retry from the run.";
+      return "Nothing was lost. You can retry from the payroll page.";
   }
+}
+
+/** The run's money, integer cents. Null before a run exists, so the page shows no empty total (H5). */
+export function runFigures(run: Dashboard["current_run"]) {
+  if (!run || run.state === "cancelled") return null;
+  const t = run.totals;
+  return {
+    cost: t.company_cost_cents,
+    net: t.net_cents,
+    withheld: t.employee_taxes_cents + t.deductions_cents,
+    employerTaxes: t.employer_taxes_cents,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -94,10 +134,10 @@ export function atRiskBanner(d: Pick<Dashboard, "at_risk" | "current_run">): AtR
   const state = d.current_run?.state ?? null;
   const body =
     state === null || state === "cancelled"
-      ? "Payroll hasn't been created yet and the cutoff has passed. Create and approve it as soon as you can."
+      ? "Payroll hasn't been started and the cutoff has passed. Start and approve it as soon as you can."
       : state === "draft"
-        ? "The run is still a draft and the cutoff has passed. Submit it, then approve it as soon as you can."
-        : "The cutoff has passed and the run isn't approved yet. Approve it as soon as you can.";
+        ? "The payroll is still a draft and the cutoff has passed. Submit it, then approve it as soon as you can."
+        : "The cutoff has passed and the payroll isn't approved yet. Approve it as soon as you can.";
   return { title: "At risk of a late paycheck", body };
 }
 
@@ -128,12 +168,6 @@ export function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
 
-/** Net pay card: the run's integer cents and who it covers. Null before any run exists. */
-export function netPaySummary(run: Dashboard["current_run"]): { cents: number; note: string } | null {
-  if (!run || run.state === "cancelled") return null;
-  return { cents: run.totals.net_cents, note: `For ${plural(run.employee_count, "person", "people")}.` };
-}
-
 export type TimesheetSummary = { tone: "none" | "waiting" | "done"; text: string };
 
 /** Pending = open + rejected (still waiting on someone); approved sheets are locked in. */
@@ -155,10 +189,33 @@ export function timesheetSummary(t: Dashboard["timesheets"]): TimesheetSummary {
   return { tone: "waiting", text: `${parts.join(", ")}.` };
 }
 
-/** One sentence per person who will be left out of the run, capped for the card. */
-export function notReadyLines(blockers: Dashboard["not_ready"], max = 3): { lines: string[]; more: number } {
-  const lines = blockers.slice(0, max).map((b) => blockerReason(b));
-  return { lines, more: Math.max(0, blockers.length - max) };
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * One line for everyone who will be left out of the run (H6): "Rosa Delgado and Sam Whitfield
+ * can't be paid yet." Each person's record lists what's missing, so the line doesn't repeat it.
+ */
+export function notReadyLine(blockers: Dashboard["not_ready"], max = 3): string | null {
+  if (blockers.length === 0) return null;
+  const names = blockers.slice(0, max).map((b) => b.employee_name);
+  const more = blockers.length - names.length;
+  const who = more > 0 ? `${names.join(", ")} and ${more} more` : joinNames(names);
+  return `${who} can't be paid yet.`;
+}
+
+/** "Just now", "12 min ago", "3 h ago", "Yesterday", else "Nov 9". `now` is injected for tests. */
+export function formatRelative(iso: string, now: number): string {
+  const diff = Math.max(0, now - Date.parse(iso));
+  const min = Math.floor(diff / 60_000);
+  if (min < 1) return "Just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h ago`;
+  if (h < 48) return "Yesterday";
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric" }).format(new Date(iso));
 }
 
 /** "Nov 9, 9:12 AM" in Pacific time, matching the run and cutoff screens. */

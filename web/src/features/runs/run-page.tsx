@@ -1,9 +1,13 @@
 "use client";
 
-// Task C-08: run preview + submit (docs/design/screens/Mgr-Run.dc.html).
+// Task C-08: run preview + submit (v2 canvas "Prepare and submit a run" / "Approve a run").
 // Read the id with useParams<{ runId: string }>(). Fetch GET /api/runs/{run_id} and render buttons
 // from `allowed_actions` only (never hard-code who can do what). Render <ApprovePanel run={run} />
 // when the caller is an Admin and run.state !== "draft".
+//
+// Layout: back link, title, one lead line, the lifecycle track; then the pay table on the left and
+// a summary card on the right that holds the money and the primary action, so Submit / Approve is
+// on screen without scrolling (R4, A1).
 //
 // Recalculate is the one exception: it isn't a state transition, so it never appears in
 // `allowed_actions`; canRecalculate() mirrors the API's own rule (draft + regular). Every mutation
@@ -11,37 +15,42 @@
 // success or failure, so a stale page corrects itself after an "illegal_transition".
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import {
+  BackCrumb,
   Banner,
   Button,
   Card,
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  LINK,
   LoadingState,
   Money,
+  PageHeader,
   RunStateTracker,
 } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import { $api, type Schemas } from "@/lib/api/client";
 import { useMe } from "@/lib/session";
 
+import { scheduleDay, scheduleRange, pacificDeadline } from "../schedule/dates";
 import { ApprovePanel } from "./approve-panel";
+import { CostRows } from "./cost-rows";
 import { ItemsTable } from "./items-table";
 import {
   canRecalculate,
+  liveRunId,
   formatCutoff,
   formatDate,
   formatLongDate,
-  formatMonthDay,
-  formatPeriod,
-  RUN_TYPE_LABEL,
+  people,
   runButtons,
   runErrorMessage,
   submitChecks,
+  type Check,
   type RunButton,
 } from "./run-format";
 import { invalidateRunQueries } from "./run-queries";
@@ -54,12 +63,12 @@ export function RunPage() {
   const { data: me } = useMe();
   const error: unknown = query.error;
 
-  if (query.isPending) return <LoadingState label="Loading payroll run" />;
+  if (query.isPending) return <LoadingState label="Loading payroll" />;
   if (error || !query.data) {
     return (
-      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <div className="flex max-w-2xl flex-col gap-4">
+        <BackCrumb href="/payroll" label="Payroll" />
         <ErrorState error={{ detail: { message: runErrorMessage(error) } }} onRetry={() => void query.refetch()} />
-        <BackLink />
       </div>
     );
   }
@@ -69,71 +78,79 @@ export function RunPage() {
   return <RunView run={run} showApprovePanel={isAdmin && run.state !== "draft"} />;
 }
 
-function BackLink() {
-  return (
-    <Link href="/payroll" className="text-base underline underline-offset-3 hover:decoration-2">
-      Back to payroll runs
-    </Link>
-  );
+/** "Friday, Nov 13" (no year). */
+function payDay(iso: string): string {
+  return formatLongDate(iso).split(",").slice(0, 2).join(",");
 }
 
-function leadFor(run: Run): string {
-  switch (run.state) {
-    case "draft":
-      return "Check the preview, then submit it for approval. Whoever submits a run can't approve it.";
-    case "submitted":
-      return "Hours are locked. An Admin who didn't submit it reviews and approves it.";
-    case "approved":
-    case "processing":
-      return "Approved. The money is on its way, and the run is locked.";
-    case "paid":
-      return "Paid. Mistakes are fixed with a correction run.";
-    case "failed":
-      return "The payment didn't go through. An Admin can retry it.";
-    case "cancelled":
-      return "This run was cancelled. Nothing was paid.";
+/** What the run is, in the user's words (G9, C4): "Correction for Tomas Weber", not "Payroll for Nov 30". */
+export function runTitle(run: Pick<Run, "run_type" | "pay_date" | "items">): string {
+  const name = run.items[0]?.employee_name;
+  switch (run.run_type) {
+    case "correction":
+      return name ? `Correction for ${name}` : "Correction";
+    case "final":
+      return name ? `Final paycheck for ${name}` : "Final paycheck";
+    case "bonus":
+      return `Payroll paid on ${payDay(run.pay_date)}`;
+    default:
+      return `Payroll for ${payDay(run.pay_date)}`;
   }
 }
 
+function RunLead({ run }: { run: Run }) {
+  return <>{people(run.employee_count)}.{run.created_by_name ? ` Prepared by ${run.created_by_name}.` : ""}</>;
+}
+
 function RunView({ run, showApprovePanel }: { run: Run; showApprovePanel: boolean }) {
-  const period = formatPeriod(run.period_start, run.period_end);
+  const router = useRouter();
+  const periods = $api.useQuery("get", "/api/pay-periods");
+  const selectable = periods.data?.filter((p) => liveRunId(p)).sort((a, b) => b.start_date.localeCompare(a.start_date)) ?? [];
+  const currentPeriod = selectable.find((p) => liveRunId(p) === run.id);
   const history = [
     run.created_by_name && `Created by ${run.created_by_name}`,
     run.submitted_by_name && `submitted by ${run.submitted_by_name}`,
     run.approved_by_name && `approved by ${run.approved_by_name}`,
   ].filter(Boolean);
+  const paid = run.state === "paid";
+  const fixable = paid && run.items.some((i) => i.pay_type === "hourly" && !i.is_caller);
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-12">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="eyebrow">
-            <Link href="/payroll" className="hover:underline">
-              Payroll runs
-            </Link>
-          </p>
-          <h1 className="text-title m-0">Payroll for {formatMonthDay(run.pay_date)}</h1>
-          <p className="text-lead m-0">{leadFor(run)}</p>
-        </div>
-        <RunStateTracker state={run.state} />
-      </header>
+    <div className="flex flex-col gap-8">
+      <PageHeader back={{ href: "/payroll", label: "Payroll" }} title={runTitle(run)} lead={<div className="flex flex-col gap-2"><dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Payroll schedule">
+        {run.period_start && run.period_end && <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Work period</dt><dd className="m-0 text-ink"><button type="button" popoverTarget="work-period-options" aria-label="Choose work period" onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const menu = document.getElementById("work-period-options");
+          if (menu) { menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 272))}px`; menu.style.top = `${rect.bottom + 4}px`; }
+        }} className="inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-sm text-ink hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-4">
+          {scheduleRange(run.period_start!, run.period_end!)}<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <div id="work-period-options" popover="auto" aria-label="Work periods" className="m-0 w-64 max-w-[calc(100vw-2rem)] rounded-sm border border-line bg-card p-1 text-ink" style={{ inset: "auto", top: 0, left: 0 }} onToggle={(event) => { if (event.newState === "open") event.currentTarget.querySelector<HTMLButtonElement>('[aria-current="true"], button')?.focus(); }} onKeyDown={(event) => {
+          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+          const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+          event.preventDefault(); buttons[nextIndex]?.focus();
+        }}>
+          <div className="max-h-72 overflow-y-auto">
+          {(selectable).map((p) => <button type="button" key={p.id} aria-current={p.id === currentPeriod?.id ? "true" : undefined} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left text-sm text-ink hover:bg-paper-alt focus-visible:bg-paper-alt focus-visible:outline-2 focus-visible:outline-offset-[-2px]" onClick={(event) => {
+            if (liveRunId(p)) router.push(`/payroll/runs/${liveRunId(p)}`);
+            event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+          }}>
+            <span>{scheduleRange(p.start_date, p.end_date)}<span className="text-note ml-1.5">{p.end_date.slice(0, 4)}</span></span>
+            <span className="text-note shrink-0">{p.id === currentPeriod?.id ? "Viewing" : p.regular_run_state ? p.regular_run_state.charAt(0).toUpperCase() + p.regular_run_state.slice(1) : "Not started"}</span>
+          </button>)}
+          </div>
+        </div></dd></div>}
+        {run.cutoff_at && <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Approve by</dt><dd className="m-0 text-ink">{scheduleDay(pacificDeadline(run.cutoff_at).day)} · {pacificDeadline(run.cutoff_at).time}</dd></div>}
+        <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">{!run.period_start ? "Separate payment" : paid ? "Pay date" : "Payday"}</dt><dd className="m-0 text-ink">{scheduleDay(run.pay_date)}</dd></div>
+      </dl><span className="text-note"><RunLead run={run} /></span></div>} />
 
-      <section
-        aria-label="Run details"
-        className="flex flex-wrap gap-x-16 gap-y-8 border-t-2 border-b border-t-ink border-b-line py-6"
-      >
-        <KV label="Pay period">{period ?? "Off-cycle (no pay period)"}</KV>
-        <KV label="Pay date">{formatLongDate(run.pay_date)}</KV>
-        <KV label="Run type">{RUN_TYPE_LABEL[run.run_type]}</KV>
-        {run.cutoff_at && (run.state === "draft" || run.state === "submitted") && (
-          <KV label="Approve by">{formatCutoff(run.cutoff_at)}</KV>
-        )}
-        {history.length > 0 && <p className="text-note m-0 w-full">{history.join(", ")}.</p>}
-      </section>
+      <RunStateTracker state={run.state} />
 
       {run.at_risk && (
         <Banner tone="alert" title="At risk of a late paycheck">
-          The approval deadline for this pay period has passed and the run isn&apos;t approved yet.
+          The approval deadline for this pay period has passed and the payroll isn&apos;t approved yet.
         </Banner>
       )}
       {run.state === "failed" && (
@@ -142,156 +159,150 @@ function RunView({ run, showApprovePanel }: { run: Run; showApprovePanel: boolea
         </Banner>
       )}
 
-      {run.state === "draft" && <Checks run={run} />}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <section aria-labelledby="items-h" className="flex min-w-0 flex-col gap-3">
+          <h2 id="items-h" className="text-heading m-0">
+            {run.state === "draft" ? "Preview" : "Pay in this run"}
+          </h2>
+          {run.items.length === 0 ? (
+            <EmptyState title="Nobody is in this payroll yet">
+              People appear here once they finish onboarding and, if hourly, have approved hours.
+              {run.state === "draft" && " Then recalculate."}
+            </EmptyState>
+          ) : (
+            <ItemsTable items={run.items} fixMistakeLinks={paid} />
+          )}
+          {fixable && (
+            <p className="text-note m-0">
+              Paid payroll never changes. If someone was paid too little, choose Fix a mistake next to them and the
+              difference is paid in its own correction.
+            </p>
+          )}
+          {history.length > 0 && <p className="text-note m-0">{history.join(", ")}.</p>}
+        </section>
 
-      {showApprovePanel && <ApprovePanel run={run} />}
-
-      <section className="flex flex-col gap-4">
-        <h2 className="text-heading m-0">{run.state === "draft" ? "Preview" : "Pay in this run"}</h2>
-        {run.items.length === 0 ? (
-          <EmptyState title="Nobody is in this run yet">
-            People appear here once they finish onboarding and, if hourly, have approved hours.
-            {run.state === "draft" && " Then recalculate."}
-          </EmptyState>
-        ) : (
-          <ItemsTable items={run.items} fixMistakeLinks={run.state === "paid"} />
-        )}
-      </section>
-
-      <CompanyCost totals={run.totals} />
-
-      {run.state === "draft" && <WhatHappens />}
-
-      <Actions run={run} approvePanelOwnsCancel={showApprovePanel} />
+        <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
+          {showApprovePanel ? <ApprovePanel run={run} /> : <ManagerPanel run={run} />}
+        </aside>
+      </div>
     </div>
   );
 }
 
-function KV({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs uppercase leading-4 tracking-[0.12em] text-ink-muted">{label}</span>
-      <span className="text-base">{children}</span>
-    </div>
-  );
-}
-
-function Checks({ run }: { run: Run }) {
+function CheckList({ run }: { run: Run }) {
   const checks = submitChecks(run);
   return (
-    <section aria-labelledby="checks" className="flex flex-col">
-      <h2 id="checks" className="text-heading m-0 mb-1">
-        Before you submit
-      </h2>
-      <ul className="m-0 list-none border-t border-line p-0">
-        {checks.map((c, i) => (
-          <li key={i} className="flex items-start gap-3 border-b border-line py-3.5 text-base">
-            {c.ok ? <CheckIcon /> : <AttentionIcon />}
-            <span>
-              <span className="sr-only">{c.ok ? "Done: " : "Needs attention: "}</span>
-              {c.text}
-              {!c.ok && i === 0 && run.timesheets_unapproved > 0 && (
-                <>
-                  {" "}
-                  <Link href="/timesheets" className="underline underline-offset-3">
-                    Go to Timesheets
-                  </Link>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul aria-label="Before you submit" className="m-0 flex list-none flex-col gap-3 p-0">
+      {checks.map((c, i) => (
+        <li key={i} className="flex items-start gap-2.5 text-sm">
+          <CheckMark kind={c.kind} />
+          <span className={cx(c.kind === "blocker" ? "font-medium text-ink" : c.kind === "fyi" ? "text-ink-soft" : "text-ink-muted")}>
+            <span className="sr-only">{c.kind === "ok" ? "Done: " : c.kind === "blocker" ? "Needs attention: " : "Note: "}</span>
+            {c.text}
+            {c.kind === "blocker" && run.timesheets_unapproved > 0 && i === 0 && (
+              <>
+                {" "}
+                <Link href="/timesheets" className={LINK}>
+                  Go to Timesheets
+                </Link>
+              </>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function CheckIcon() {
+function CheckMark({ kind }: { kind: Check["kind"] }) {
+  if (kind === "ok") {
+    return (
+      <span aria-hidden className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-ink">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--on-ink)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      </span>
+    );
+  }
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-0.5 shrink-0">
-      <path d="M5 12l5 5 9-10" />
-    </svg>
+    <span
+      aria-hidden
+      className={cx(
+        "mt-px flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px]",
+        kind === "blocker" ? "border-ink" : "border-line-strong",
+      )}
+    >
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+        <path d="M12 7v6M12 17h.01" />
+      </svg>
+    </span>
   );
 }
 
-function AttentionIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-0.5 shrink-0">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v5" />
-      <path d="M12 16.5v.01" />
-    </svg>
-  );
-}
-
-function CompanyCost({ totals }: { totals: Run["totals"] }) {
-  return (
-    <section aria-labelledby="company-cost" className="flex flex-col gap-4">
-      <h2 id="company-cost" className="text-heading m-0">
-        Company cost
-      </h2>
-      <dl className="m-0 flex max-w-xl flex-col">
-        <CostRow label="Gross pay" cents={totals.gross_cents} />
-        <CostRow
-          label="Employer taxes"
-          hint="Social Security, Medicare, FUTA, CA SUI and ETT"
-          cents={totals.employer_taxes_cents}
-        />
-        <div className="flex items-baseline justify-between gap-4 border-t-2 border-ink py-4">
-          <dt className="text-total font-semibold">Total cash needed</dt>
-          <dd className="text-total m-0">
-            <Money cents={totals.company_cost_cents} />
-          </dd>
-        </div>
-      </dl>
-      <p className="text-note m-0">
-        Of that, <Money cents={totals.net_cents} /> is take-home pay and{" "}
-        <Money cents={totals.employee_taxes_cents + totals.deductions_cents} /> is withheld from paychecks.
-      </p>
-    </section>
-  );
-}
-
-function CostRow({ label, hint, cents }: { label: string; hint?: string; cents: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-line py-3">
-      <dt className="flex flex-col">
-        <span className="text-base text-ink">{label}</span>
-        {hint && <span className="text-note">{hint}</span>}
-      </dt>
-      <dd className="m-0 text-base">
-        <Money cents={cents} />
-      </dd>
-    </div>
-  );
-}
-
-function WhatHappens() {
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-heading m-0">What happens when you submit</h2>
-      <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]">
-        <Card eyebrow="First" title="Hours lock">
-          <p className="m-0">Nobody can change the hours in this run, including you.</p>
+/** Summary card for a Payroll Manager (any state) and for an Admin on a draft. */
+function ManagerPanel({ run }: { run: Run }) {
+  switch (run.state) {
+    case "draft":
+      return (
+        <Card title="Before you submit" level={2} className="gap-5">
+          <CheckList run={run} />
+          <div className="border-t border-line pt-1">
+            <CostRows totals={run.totals} />
+          </div>
+          <Actions run={run} footnote="Submitting locks hours. An Admin then approves the payroll." />
         </Card>
-        <Card eyebrow="Then" title="An Admin approves">
-          <p className="m-0">They see a countdown to the deadline and can approve or cancel the run.</p>
+      );
+    case "submitted":
+      return (
+        <Card title="Waiting for approval" level={2} className="gap-5">
+          <p className="m-0 text-sm text-ink-soft">
+            Hours are locked. An Admin who didn&apos;t submit it reviews and approves it.
+          </p>
+          <CostRows totals={run.totals} />
+          <Actions run={run} />
         </Card>
-        <Card eyebrow="Last" title="The run locks">
-          <p className="m-0">Once it&apos;s approved, mistakes are fixed with a correction run.</p>
+      );
+    case "approved":
+    case "processing":
+      return (
+        <Card title="Approved" level={2} className="gap-5">
+          <p className="m-0 text-sm text-ink-soft">The money is on its way and the payroll is locked.</p>
+          <CostRows totals={run.totals} settled />
         </Card>
-      </div>
-    </section>
-  );
+      );
+    case "paid":
+      return (
+        <Card title="Paid" level={2} className="gap-5">
+          <p className="m-0 text-sm text-ink-soft">
+            <Money cents={run.totals.net_cents} /> went to {people(run.employee_count)}
+            {run.paid_at ? ` on ${formatCutoff(run.paid_at)}` : ""}. Paystubs are ready.
+          </p>
+          <CostRows totals={run.totals} settled />
+        </Card>
+      );
+    case "failed":
+      return (
+        <Card title="Payment failed" level={2} className="gap-5">
+          <p className="m-0 text-sm text-ink-soft">Nothing was paid. An Admin can retry it, and no one can be paid twice.</p>
+          <CostRows totals={run.totals} />
+        </Card>
+      );
+    case "cancelled":
+      return (
+        <Card title="Cancelled" level={2} className="gap-3">
+          <p className="m-0 text-sm text-ink-soft">This payroll was cancelled. Nothing was paid.</p>
+        </Card>
+      );
+  }
 }
 
 const BUTTON_LABEL: Record<RunButton, { idle: string; busy: string }> = {
   submit: { idle: "Submit for approval", busy: "Submitting…" },
   return_to_draft: { idle: "Return to draft", busy: "Returning to draft…" },
-  cancel: { idle: "Cancel run", busy: "Cancelling…" },
+  cancel: { idle: "Cancel payroll", busy: "Cancelling…" },
 };
 
-function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCancel: boolean }) {
+function Actions({ run, footnote }: { run: Run; footnote?: string }) {
   const queryClient = useQueryClient();
   const path = { params: { path: { run_id: run.id } } };
   const recalc = $api.useMutation("post", "/api/runs/{run_id}/recalculate");
@@ -302,8 +313,9 @@ function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCa
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const busy = recalc.isPending || submit.isPending || back.isPending || cancel.isPending;
-  // The Approve panel (C-09) has its own Cancel, so don't show two on a submitted run.
-  const buttons = runButtons(run.allowed_actions).filter((b) => !(approvePanelOwnsCancel && b === "cancel"));
+  const buttons = runButtons(run.allowed_actions);
+  const main = buttons.filter((b) => b !== "cancel");
+  const canCancel = buttons.includes("cancel");
   const showRecalc = canRecalculate(run);
   if (buttons.length === 0 && !showRecalc) return null;
 
@@ -313,10 +325,9 @@ function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCa
     onSettled: () => void invalidateRunQueries(queryClient),
   };
 
-  const fire: Record<RunButton, () => void> = {
+  const fire: Record<Exclude<RunButton, "cancel">, () => void> = {
     submit: () => submit.mutate({ ...path, body: {} }, handlers),
     return_to_draft: () => back.mutate({ ...path, body: {} }, handlers),
-    cancel: () => setConfirmCancel(true),
   };
   const pending: Record<RunButton, boolean> = {
     submit: submit.isPending,
@@ -325,36 +336,37 @@ function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCa
   };
 
   return (
-    <section aria-label="Run actions" className="flex flex-col gap-4 border-t-2 border-ink pt-8">
+    <section aria-label="Payroll actions" className="flex flex-col gap-3">
       {actionError && (
         <Banner tone="alert" title="That didn't work">
           {actionError}
         </Banner>
       )}
-      <div className="flex flex-wrap items-center gap-4">
-        {buttons.map((b) => (
-          <Button
-            key={b}
-            variant={b === "submit" ? "primary" : b === "cancel" ? "quiet" : "secondary"}
-            onClick={fire[b]}
-            disabled={busy}
-          >
-            {pending[b] ? BUTTON_LABEL[b].busy : BUTTON_LABEL[b].idle}
+      {main.map((b) => (
+        <Button key={b} block variant={b === "submit" ? "primary" : "secondary"} onClick={fire[b as Exclude<RunButton, "cancel">]} disabled={busy}>
+          {pending[b] ? BUTTON_LABEL[b].busy : BUTTON_LABEL[b].idle}
+        </Button>
+      ))}
+      {showRecalc && (
+        <Button block onClick={() => recalc.mutate(path, handlers)} disabled={busy}>
+          {recalc.isPending ? "Recalculating…" : "Recalculate"}
+        </Button>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <p className="text-note m-0 flex-[1_1_12rem]">
+          {footnote ?? ""}
+          {showRecalc ? `${footnote ? " " : ""}Recalculate after approving hours or changing pay.` : ""}
+        </p>
+        {canCancel && (
+          <Button variant="quiet" size="sm" onClick={() => setConfirmCancel(true)} disabled={busy}>
+            {BUTTON_LABEL.cancel.idle}
           </Button>
-        ))}
-        {showRecalc && (
-          <Button onClick={() => recalc.mutate(path, handlers)} disabled={busy}>
-            {recalc.isPending ? "Recalculating…" : "Recalculate"}
-          </Button>
-        )}
-        {showRecalc && (
-          <span className="text-note">Recalculate after approving hours or changing someone&apos;s pay.</span>
         )}
       </div>
       <ConfirmDialog
         open={confirmCancel}
-        title="Cancel this payroll run?"
-        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel run"}
+        title="Cancel this payroll?"
+        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel payroll"}
         cancelLabel="Keep it"
         busy={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}
@@ -371,10 +383,10 @@ function Actions({ run, approvePanelOwnsCancel }: { run: Run; approvePanelOwnsCa
           )
         }
       >
-        Nobody gets paid from this run
+        Nobody gets paid from it
         {run.state === "submitted" ? ", and its hours unlock so they can be fixed" : ""}.{" "}
         {run.period_start
-          ? "You can create a new run for the same pay period afterwards."
+          ? "You can start a new payroll for the same pay period afterwards."
           : `The ${formatDate(run.pay_date)} payment won't happen.`}
       </ConfirmDialog>
     </section>

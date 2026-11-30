@@ -13,11 +13,15 @@ import { parseDollarsToCents, parseHoursToMinutes } from "@/lib/money";
 import { cx } from "./cx";
 
 const CONTROL =
-  "block h-12 w-full box-border rounded-sm border bg-card px-4 text-base text-ink placeholder:text-ink-muted " +
+  "block h-12 w-full box-border rounded-sm border bg-card px-3.5 text-base text-ink placeholder:text-ink-muted " +
+  "transition-[border-color] hover:border-ink-soft focus-visible:border-ink " +
+  "[&[readonly]]:border-line-strong [&[readonly]]:bg-paper-alt [&[readonly]]:text-ink-soft " +
   "disabled:cursor-not-allowed disabled:bg-track disabled:text-ink-muted";
 
 type FieldShellProps = {
   label: string;
+  /** Keep the label for screen readers only (a search box whose placeholder says the same). */
+  hideLabel?: boolean;
   hint?: string;
   error?: string;
   className?: string;
@@ -37,7 +41,7 @@ function Messages({ id, hint, error }: { id: string; hint?: string; error?: stri
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="m-0 text-sm font-semibold text-alert">
+        <p id={`${id}-error`} className="m-0 text-[13px] font-medium text-alert">
           {error}
         </p>
       )}
@@ -51,11 +55,12 @@ function Shell({
   hint,
   error,
   className,
+  hideLabel,
   children,
 }: FieldShellProps & { id: string; children: ReactNode }) {
   return (
-    <div className={cx("flex flex-col gap-2", className)}>
-      <label htmlFor={id} className="text-base font-semibold text-ink">
+    <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-[13px] font-medium text-ink"}>
         {label}
       </label>
       {children}
@@ -66,16 +71,16 @@ function Shell({
 
 /** Field edges use `mark` (about 4.3:1) so the control is visible at the 3:1 WCAG 1.4.11 asks for; `line` is only ~1.4:1. */
 export function borderFor(error?: string) {
-  return error ? "border-2 border-alert" : "border-mark";
+  return error ? "border-alert shadow-[inset_0_0_0_1px_var(--alert)]" : "border-mark";
 }
 
 export type TextFieldProps = FieldShellProps & Omit<InputHTMLAttributes<HTMLInputElement>, "className">;
 
-export function TextField({ label, hint, error, className, id: idProp, ...rest }: TextFieldProps) {
+export function TextField({ label, hideLabel, hint, error, className, id: idProp, ...rest }: TextFieldProps) {
   const auto = useId();
   const id = idProp ?? auto;
   return (
-    <Shell id={id} label={label} hint={hint} error={error} className={className}>
+    <Shell id={id} label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       <input
         id={id}
         type="text"
@@ -96,16 +101,17 @@ export type SelectProps = FieldShellProps &
     placeholder?: string;
   };
 
-export function Select({ label, hint, error, className, id: idProp, options, placeholder, ...rest }: SelectProps) {
+export function Select({ label, hideLabel, hint, error, className, id: idProp, options, placeholder, ...rest }: SelectProps) {
   const auto = useId();
   const id = idProp ?? auto;
   return (
-    <Shell id={id} label={label} hint={hint} error={error} className={className}>
+    <Shell id={id} label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
+<div className="relative">
       <select
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
-        className={cx(CONTROL, borderFor(error))}
+        className={cx(CONTROL, "appearance-none pr-10", borderFor(error))}
         {...rest}
       >
         {placeholder !== undefined && (
@@ -119,6 +125,10 @@ export function Select({ label, hint, error, className, id: idProp, options, pla
           </option>
         ))}
       </select>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-ink">
+          <path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
     </Shell>
   );
 }
@@ -142,13 +152,13 @@ export function RadioGroup({ legend, name, value, onChange, options, hint, error
       aria-invalid={error ? true : undefined}
       className={cx("m-0 flex min-w-0 flex-col gap-3 border-0 p-0", className)}
     >
-      <legend className="mb-2 p-0 text-base font-semibold text-ink">{legend}</legend>
+      <legend className="mb-2 p-0 text-[13px] font-medium text-ink">{legend}</legend>
       {options.map((o) => (
         <label
           key={o.value}
           className={cx(
-            "flex min-h-12 cursor-pointer items-start gap-3 rounded-sm border bg-card px-4 py-3",
-            value === o.value ? "border-2 border-ink" : borderFor(error),
+            "flex min-h-12 cursor-pointer items-start gap-3 rounded-md border bg-card p-4 transition-[border-color] hover:border-ink-soft",
+            value === o.value ? "border-ink shadow-[inset_0_0_0_1px_var(--ink)]" : error ? borderFor(error) : "border-line-strong",
           )}
         >
           <input
@@ -157,10 +167,10 @@ export function RadioGroup({ legend, name, value, onChange, options, hint, error
             value={o.value}
             checked={value === o.value}
             onChange={() => onChange(o.value)}
-            className="mt-1 size-5 accent-ink"
+            className="mt-0.5 size-[18px] shrink-0 accent-[var(--ink)]"
           />
           <span className="flex flex-col">
-            <span className="text-base text-ink">{o.label}</span>
+            <span className="text-[15px] font-medium text-ink">{o.label}</span>
             {o.hint && <span className="text-note">{o.hint}</span>}
           </span>
         </label>

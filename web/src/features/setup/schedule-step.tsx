@@ -8,9 +8,6 @@ import { $api, apiErrorMessage, type Schemas } from "@/lib/api/client";
 import {
   LEAD_DAY_OPTIONS,
   firstPeriod,
-  formatCutoff,
-  formatDay,
-  formatPeriodRange,
   hasErrors,
   scheduleFormFrom,
   toScheduleBody,
@@ -18,6 +15,8 @@ import {
   visibleErrors,
   type ScheduleForm,
 } from "./helpers";
+import { scheduleDay, scheduleRange, pacificDeadline } from "../schedule/dates";
+import { previewSchedule } from "../schedule/dates";
 import { FIELD_GRID, StepCard } from "./step-card";
 
 type Period = Schemas["PayPeriodOut"];
@@ -43,6 +42,7 @@ export function ScheduleStep({
   const saved = company?.setup.pay_schedule === true;
   const period = saved ? firstPeriod(periods, company?.first_pay_date) : null;
   // Saved values on file match the form: nothing new to submit, so offer to continue instead.
+  const preview = previewSchedule(form.firstPayDate, form.leadDays);
   const unchanged = saved && form.firstPayDate === company?.first_pay_date && form.leadDays === company?.cutoff_lead_days;
 
   const set = (next: Partial<ScheduleForm>) => {
@@ -96,12 +96,21 @@ export function ScheduleStep({
           />
         </div>
 
-        {period && (
-          <div className="flex flex-col gap-1 rounded-md border border-line bg-card p-4" aria-live="polite">
-            <p className="eyebrow">Your first pay period</p>
-            <p className="m-0 text-base font-bold text-ink">{formatPeriodRange(period.start_date, period.end_date)}</p>
-            <p className="m-0 text-base text-ink-soft">Paid {formatDay(period.pay_date)}</p>
-            <p className="m-0 text-base text-ink-soft">Approve by {formatCutoff(period.cutoff_at)}</p>
+        {(unchanged && period || preview) && (
+          <div className="flex flex-col gap-3" aria-live="polite">
+            <p className="text-subtitle m-0">Your first pay period</p>
+            {unchanged && period ? <dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Payroll schedule">
+              <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Work period</dt><dd className="m-0 text-ink">{scheduleRange(period.start_date, period.end_date)}</dd></div>
+              <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Approve by</dt><dd className="m-0 text-ink">{scheduleDay(pacificDeadline(period.cutoff_at).day)} · {pacificDeadline(period.cutoff_at).time}</dd></div>
+              <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Payday</dt><dd className="m-0 text-ink">{scheduleDay(period.pay_date)}</dd></div>
+            </dl> : preview && <>
+              <dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Payroll schedule">
+                <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Work period</dt><dd className="m-0 text-ink">{scheduleRange(preview.start, preview.end)}</dd></div>
+                <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Approve by</dt><dd className="m-0 text-ink">{scheduleDay(preview.approvalDay)} · 5:00 PM PT</dd></div>
+                <div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Payday</dt><dd className="m-0 text-ink">{scheduleDay(form.firstPayDate)}</dd></div>
+              </dl>
+              <p className="text-note m-0">Schedule preview. Save to confirm these dates.</p>
+            </>}
           </div>
         )}
 

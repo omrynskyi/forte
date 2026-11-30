@@ -1,13 +1,15 @@
 "use client";
 
-// C-06: one employee's record (docs/design/screens/Mgr-Employee.dc.html). Details with masked SSN
-// and bank account (the audited "Show" reveal, NFR-6), pay history, and end employment.
+// C-06: one employee's record (v2 canvas "Employee record"). Header with the person and their
+// payroll status; a strip of key facts; pay history on the left (Change pay opens on demand); on the
+// right, cards for personal details, direct deposit and withholding, with the audited "Show" reveal
+// for SSN and bank account (NFR-6). When someone can't be paid, what's missing comes first (ER2).
 // Cut by DECISIONS (not built): overtime status, personal email, vacation payout, paid-outside-Forté
 // checkbox, direct-deposit hold text.
 import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { Banner, Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
+import { Avatar, Banner, Button, Card, ErrorState, LoadingState, PageHeader, Row, Rows, Tag } from "@/components/ui";
 import { $api, apiErrorCode } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
 import { useMe } from "@/lib/session";
@@ -26,16 +28,7 @@ import { TerminateSection } from "./terminate-dialog";
 
 type Employee = Schemas["EmployeeOut"];
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3.5">
-      <dt className="text-sm text-ink-muted">{label}</dt>
-      <dd className="m-0 text-right text-base text-ink">{children}</dd>
-    </div>
-  );
-}
-
-/** Masked value plus a Show / Hide button. The revealed value lives only in this component. */
+/** Masked value plus a quiet Show / Hide text button (ER4). The revealed value lives only here. */
 function SensitiveRow({
   label,
   field,
@@ -55,23 +48,24 @@ function SensitiveRow({
   if (!masked) {
     return (
       <Row label={label}>
-        <span className="text-ink-soft">Not entered yet</span>
+        <span className="font-normal text-ink-muted">Not entered yet</span>
       </Row>
     );
   }
   return (
     <Row label={label}>
-      <span className="flex flex-col items-end gap-2">
-        <span className="flex flex-wrap items-center justify-end gap-3">
-          <span aria-live="polite" className="num">
+      <span className="flex flex-col items-end gap-1">
+        <span className="flex flex-wrap items-center justify-end gap-1">
+          <span aria-live="polite" className={field === "ssn" ? "num font-mono text-[13px]" : "num text-[13px]"}>
             {value ?? masked}
           </span>
           {value ? (
-            <Button size="sm" onClick={() => reveal.reset()} aria-label={`Hide the ${what.toLowerCase()}`}>
+            <Button variant="quiet" size="sm" onClick={() => reveal.reset()} aria-label={`Hide the ${what.toLowerCase()}`}>
               Hide
             </Button>
           ) : (
             <Button
+              variant="quiet"
               size="sm"
               disabled={reveal.isPending}
               onClick={() => reveal.mutate({ params: { path: { employee_id: employeeId } }, body: { field } })}
@@ -81,19 +75,26 @@ function SensitiveRow({
             </Button>
           )}
         </span>
-        <span className="text-note">
-          {reveal.isError
-            ? revealError(reveal.error, what)
-            : value
-              ? "Shown to you only. This view was logged in the audit trail."
-              : "Showing the full number is logged in the audit trail."}
-        </span>
+        {(reveal.isError || value) && (
+          <span className="text-note font-normal">
+            {reveal.isError ? revealError(reveal.error, what) : "Shown to you only. This view was logged."}
+          </span>
+        )}
       </span>
     </Row>
   );
 }
 
-function Details({ employee }: { employee: Employee }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 border-line px-6 py-5 not-last:border-b sm:not-last:border-r sm:not-last:border-b-0">
+      <span className="text-note">{label}</span>
+      <span className="text-total">{children}</span>
+    </div>
+  );
+}
+
+function Side({ employee }: { employee: Employee }) {
   const a = employee.address;
   const address = a ? [a.line1, a.line2, `${a.city}, ${a.state} ${a.zip}`].filter(Boolean).join(", ") : null;
   const withholding = describeWithholding(employee.withholding);
@@ -101,57 +102,52 @@ function Details({ employee }: { employee: Employee }) {
   const former = employee.status === "terminated";
 
   return (
-    <section className="flex flex-col" aria-labelledby="details-heading">
-      <h2 id="details-heading" className="text-heading m-0 mb-3 border-b-2 border-ink pb-3">
-        Details
-      </h2>
-      <dl className="m-0">
-        <Row label="Work email">{employee.email}</Row>
-        <Row label="Employee number">#{employee.employee_number}</Row>
-        <Row label="Employment">
-          {former
-            ? `Former employee. Last day ${employee.end_date ? formatDate(employee.end_date) : "not set"}.`
-            : statusLabel(employee.status, employee.membership_status)}
-        </Row>
-        {former && separationLabel(employee.separation_type) && (
-          <Row label="How it ended">{separationLabel(employee.separation_type)}</Row>
-        )}
-        <Row label="Home address">{address ?? <span className="text-ink-soft">Not entered yet</span>}</Row>
-        <Row label="Tax withholding">
-          {withholding ? (
-            <>
-              {withholding} <span className="text-ink-soft">Only {employee.first_name} can change this.</span>
-            </>
-          ) : (
-            <span className="text-ink-soft">Not entered yet</span>
-          )}
-        </Row>
-        <SensitiveRow
-          label="Social Security number"
-          field="ssn"
-          employeeId={employee.id}
-          masked={employee.ssn_last4 ? `Ending ${employee.ssn_last4}` : null}
-          what="Social Security number"
-        />
-        <SensitiveRow
-          label="Direct deposit"
-          field="bank_account_number"
-          employeeId={employee.id}
-          masked={account ? describeAccount(account.account_type, account.account_last4) : null}
-          what="Bank account number"
-        />
-        <Row label="Ready to be paid">
-          {employee.ready ? (
-            "Ready"
-          ) : (
-            <span>
-              <span className="sr-only">Missing: </span>
-              {missingLabels(employee.missing).join(", ")}
-            </span>
-          )}
-        </Row>
-      </dl>
-    </section>
+    <aside className="flex min-w-0 flex-col gap-6">
+      {!employee.ready && !former && (
+        <Card tone="muted" title="Can't be paid yet" level={2}>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[15px] font-medium text-ink">
+            {missingLabels(employee.missing).map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <p className="text-note m-0">{employee.first_name} adds these when they finish onboarding.</p>
+        </Card>
+      )}
+
+      <Card title="Personal" level={2} className="gap-2">
+        <Rows>
+          <Row label="Work email">
+            <span className="break-all">{employee.email}</span>
+          </Row>
+          <Row label="Home address">{address ?? <span className="font-normal text-ink-muted">Not entered yet</span>}</Row>
+          <SensitiveRow
+            label="SSN"
+            field="ssn"
+            employeeId={employee.id}
+            masked={employee.ssn_last4 ? `•••-••-${employee.ssn_last4}` : null}
+            what="Social Security number"
+          />
+        </Rows>
+      </Card>
+
+      <Card title="Direct deposit" level={2} className="gap-2">
+        <Rows>
+          <SensitiveRow
+            label="Account"
+            field="bank_account_number"
+            employeeId={employee.id}
+            masked={account ? describeAccount(account.account_type, account.account_last4) : null}
+            what="Bank account number"
+          />
+        </Rows>
+        <p className="text-note m-0">Showing a full number is logged with your name.</p>
+      </Card>
+
+      <Card title="Tax withholding" level={2} className="gap-2">
+        <p className="m-0 text-[15px] text-ink">{withholding ?? <span className="text-ink-muted">Not entered yet</span>}</p>
+        <p className="text-note m-0">Only {employee.first_name} can change this.</p>
+      </Card>
+    </aside>
   );
 }
 
@@ -177,26 +173,48 @@ export function EmployeeRecord() {
   const employee = query.data;
   const own = isOwnRecord(me.data?.employee_id, employee.id);
   const former = employee.status === "terminated";
+  const name = `${employee.first_name} ${employee.last_name}`;
   const pay = employee.compensation ? formatPay(employee.compensation.pay_type, employee.compensation.amount_cents) : null;
-  const lead = [
-    employee.job_title,
-    pay ?? "No pay rate yet",
-    former && employee.end_date
-      ? `Left ${formatDate(employee.end_date)}`
-      : `Started ${formatDate(employee.hire_date)}`,
-  ].join(". ");
+  const status = former ? (
+    <Tag tone="quiet">Former employee</Tag>
+  ) : employee.ready ? (
+    <Tag>Ready for payroll</Tag>
+  ) : (
+    <Tag tone="solid">Needs setup</Tag>
+  );
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-12 p-8">
-      <PageHeader eyebrow="Employees" title={`${employee.first_name} ${employee.last_name}`} lead={`${lead}.`} />
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        back={{ href: "/employees", label: "Employees" }}
+        aside={<Avatar name={name} size="lg" />}
+        title={name}
+        lead={`${employee.job_title}${employee.compensation ? `, ${employee.compensation.pay_type === "hourly" ? "hourly" : "salaried"}` : ""}.`}
+        actions={status}
+      />
       {own && (
         <Banner tone="info" title="This is your own record">
           Someone else has to change your pay or end your employment.
         </Banner>
       )}
-      <Details employee={employee} />
-      <PayHistory employee={employee} own={own} />
-      <TerminateSection employee={employee} own={own} />
+
+      <div className="grid overflow-hidden rounded-lg border border-line bg-card sm:grid-cols-3">
+        <Fact label="Pay rate">{pay ?? <span className="text-ink-muted">Not set</span>}</Fact>
+        <Fact label={former ? "Last day" : "Started"}>
+          {former && employee.end_date ? formatDate(employee.end_date) : formatDate(employee.hire_date)}
+        </Fact>
+        <Fact label={former ? "How it ended" : "Status"}>
+          {former ? (separationLabel(employee.separation_type) ?? "Ended") : statusLabel(employee.status, employee.membership_status)}
+        </Fact>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <PayHistory employee={employee} own={own} />
+          <TerminateSection employee={employee} own={own} />
+        </div>
+        <Side employee={employee} />
+      </div>
     </div>
   );
 }

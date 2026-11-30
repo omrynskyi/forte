@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 
+from app import clock
 from app.models import Correction, PayrollItem, Paystub
 from app.models.enums import (
     CorrectionReason,
@@ -241,3 +242,17 @@ def test_home_recent_is_capped_at_three(client, db, as_actor):
     body = client.get("/api/me/home").json()
     assert len(body["recent"]) == 3
     assert body["upcoming"] is None
+
+
+def test_home_next_pay_date_skips_a_paid_period(client, db, as_actor, monkeypatch):
+    """B2: once the Dec 11 payroll is paid, home points at the next pay date, not the paid one."""
+    monkeypatch.setattr(clock, "now", lambda: datetime(2026, 11, 29, 18, tzinfo=UTC))
+    company = f.make_company(db)
+    emp = f.make_employee(db, company)
+    member = f.make_member(db, company, Role.EMPLOYEE, employee=emp)
+    paid_period = f.make_pay_period(db, company, pay_date=date(2026, 12, 11))
+    f.make_run(db, company, period=paid_period, state=RunState.PAID)
+    f.make_pay_period(db, company, pay_date=date(2026, 12, 25))
+    db.flush()
+    as_actor(member)
+    assert client.get("/api/me/home").json()["next_pay_date"] == "2026-12-25"

@@ -43,14 +43,16 @@ export function SetupWizard({ variant }: { variant: SetupVariant }) {
   else if (!me.data || redirectTo) body = <LoadingState label={redirectTo ? "Taking you to the right place" : "Loading"} />;
   else body = <Wizard hasCompany={!!me.data.company} companyName={me.data.company?.legal_name ?? null} />;
 
-  if (variant === "staff") return <div className="mx-auto flex max-w-[1080px] flex-col gap-10">{body}</div>;
+  if (variant === "staff") return <div className="flex flex-col gap-8">{body}</div>;
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-6 py-6 md:px-16">
-        <span className="font-display text-[32px] leading-9 font-medium tracking-[-0.02em]">Forté</span>
-        <span className="text-[13px] leading-[18px] text-ink-muted">Sandbox. No real money moves.</span>
+      <header className="border-b border-line bg-card">
+        <div className="mx-auto flex min-h-16 max-w-[1184px] flex-wrap items-center justify-between gap-4 px-4 md:px-8">
+          <span className="wordmark text-2xl">Forté</span>
+          <span className="text-note">Sandbox. No real money moves.</span>
+        </div>
       </header>
-      <main className="mx-auto flex max-w-[1080px] flex-col gap-10 px-6 py-12 md:py-16">{body}</main>
+      <main className="mx-auto flex max-w-[1184px] flex-col gap-8 px-4 pt-10 pb-24 md:px-8 md:pt-12">{body}</main>
     </>
   );
 }
@@ -102,40 +104,35 @@ function Wizard({ hasCompany, companyName }: { hasCompany: boolean; companyName:
   return (
     <>
       <PageHeader
-        eyebrow="Company setup"
-        title={name ? `Set up ${name}${name.endsWith(".") ? "" : "."}` : "Set up your company."}
+        title={name ? `Set up ${name.replace(/\.$/, "")}` : "Set up your company"}
         lead={
           resume === null
-            ? "Everything is set. You can change any of this later."
-            : "Four short steps. You're the Admin, so you're the only one who can approve payroll."
+            ? "Everything is set."
+            : "Four short steps, and each one saves as you go. You're the Admin, so only you can approve payroll."
         }
       />
-      <div className="grid items-start gap-8 md:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="md:sticky md:top-8">
+      <div className="grid items-start gap-10 md:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
+        <div className="md:sticky md:top-24">
           <Checklist
             setup={setup}
             active={active}
             onSelect={setPicked}
             footer={
-              company && (
-                <div className="flex flex-col items-start gap-3 border-t border-line-soft pt-5">
-                  {allDone ? (
-                    <Button variant="primary" onClick={() => void finish()} disabled={finishing}>
-                      {finishing ? "Finishing…" : "Finish setup"}
-                    </Button>
-                  ) : (
-                    <Button variant="quiet" className="px-0" onClick={() => void finish()} disabled={finishing}>
-                      Save and finish later
-                    </Button>
-                  )}
-                  <p className="m-0 text-note">You can change any of this later in Company setup.</p>
+              // One "Finish setup", in the step itself (S2). The rail only offers to leave.
+              company &&
+              !allDone && (
+                <div className="flex flex-col items-start gap-1 border-t border-line pt-4">
+                  <Button variant="quiet" className="px-0" onClick={() => void finish()} disabled={finishing}>
+                    Save and finish later
+                  </Button>
+                  <p className="m-0 text-note">You can change any of this later.</p>
                 </div>
               )
             }
           />
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-[720px]">
           {active === "company" && (
             <CompanyStep
               key={company?.id ?? "new"}

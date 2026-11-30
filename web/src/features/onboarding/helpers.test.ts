@@ -244,11 +244,11 @@ test("withholding summary is one plain line", () => {
   assert.equal(withholdingSummary(null), "Not set");
   assert.equal(
     withholdingSummary({ ...saved, fed_filing_status: "single", fed_multiple_jobs: false, fed_dependents_cents: 0, fed_extra_cents: 0, ca_allowances: 1 }),
-    "Single or married filing separately · 1 CA allowance",
+    "Single, 1 California allowance",
   );
   assert.equal(
     withholdingSummary(saved),
-    "Married filing jointly · multiple jobs · $4,000.00 dependents · 2 CA allowances · $25.00 extra per paycheck",
+    "Married filing jointly, more than one job, $4,000.00 for dependents, 2 California allowances, $25.00 extra per paycheck",
   );
 });
 

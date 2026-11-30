@@ -13,9 +13,9 @@ export type StepKey = "company" | "funding" | "schedule" | "invite";
 
 export const STEPS: ReadonlyArray<{ key: StepKey; label: string }> = [
   { key: "company", label: "Your company" },
-  { key: "funding", label: "Funding bank account" },
+  { key: "funding", label: "Funding bank" },
   { key: "schedule", label: "Pay schedule" },
-  { key: "invite", label: "Invite a Payroll Manager" },
+  { key: "invite", label: "Payroll Manager" },
 ];
 
 type SetupFlags = Pick<
@@ -62,9 +62,10 @@ export function resolveActiveStep(setup: SetupFlags | null | undefined, picked: 
   return firstIncompleteStep(setup) ?? "invite";
 }
 
+/** A finished step says "Done" even while it's open, so the rail never contradicts its own count (S1). */
 export function stepStatus(setup: SetupFlags | null | undefined, key: StepKey, active: StepKey): StepStatus {
-  if (key === active) return "current";
-  return doneMap(setup)[key] ? "done" : "todo";
+  if (doneMap(setup)[key]) return "done";
+  return key === active ? "current" : "todo";
 }
 
 export function nextStep(key: StepKey): StepKey | null {
