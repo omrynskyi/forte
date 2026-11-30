@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { TimesheetsReview } from "@/features/timesheets/timesheets-review";
 
 export const metadata = { title: "Timesheets" };
 
 export default function StaffTimesheetsPage() {
-  return <TaskPlaceholder task="C-07" title="Timesheets" design="Mgr-Timesheets" />;
+  return <TimesheetsReview />;
 }
