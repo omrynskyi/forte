@@ -46,6 +46,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await signInAs(page, PM, "/timesheets");
     await expect(page.getByRole("heading", { level: 1, name: /^Hours for / })).toBeVisible();
 
+    const submittedPeriod = await page.getByRole("combobox", { name: "Pay period" }).inputValue();
     const tomasRow = page.locator("tbody", { hasText: "Tomas Weber" });
     await expect(tomasRow.getByText("Needs approval")).toBeVisible();
     await tomasRow.getByRole("button", { name: "Approve Tomas's hours" }).click();
@@ -123,6 +124,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     // --- Timesheets for the period are now locked and read-only.
     await page.goto("/timesheets");
     await expect(page.getByRole("heading", { level: 1, name: /^Hours for / })).toBeVisible();
+    await page.getByRole("combobox", { name: "Pay period" }).selectOption(submittedPeriod);
     await expect(page.getByText("These hours are locked")).toBeVisible();
     await expect(
       page.getByText(/Payroll for this period was submitted, so its hours are locked/),

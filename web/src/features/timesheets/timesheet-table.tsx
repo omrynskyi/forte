@@ -232,22 +232,22 @@ function DailyHours({ days, byDate }: { days: string[]; byDate: ReadonlyMap<stri
           </h3>
           <ul className="m-0 grid list-none grid-cols-7 gap-1 p-0">
             {week.map((d) => {
-        const minutes = byDate.get(d) ?? 0;
-        const weekend = weekdayLabel(d) === "Sat" || weekdayLabel(d) === "Sun";
-        return (
-          <li key={d} className="flex flex-col items-center gap-0.5 text-center">
-            <span aria-hidden className={cx("text-xs", weekend ? "text-ink-muted" : "text-ink-soft")}>
-              {weekdayLabel(d)}
-            </span>
-            <span aria-hidden className="text-xs text-ink-muted">
-              {shortDate(d)}
-            </span>
-            <span className="num text-[15px] font-medium text-ink">
-              <span className="sr-only">{longDay(d)}: </span>
-              {minutes > 0 ? hours(minutes) : <span aria-label="no hours">–</span>}
-            </span>
-          </li>
-        );
+              const minutes = byDate.get(d) ?? 0;
+              const weekend = weekdayLabel(d) === "Sat" || weekdayLabel(d) === "Sun";
+              return (
+                <li key={d} className="flex flex-col items-center gap-0.5 text-center">
+                  <span aria-hidden className={cx("text-xs", weekend ? "text-ink-muted" : "text-ink-soft")}>
+                    {weekdayLabel(d)}
+                  </span>
+                  <span aria-hidden className="text-xs text-ink-muted">
+                    {shortDate(d)}
+                  </span>
+                  <span className="num text-[15px] font-medium text-ink">
+                    <span className="sr-only">{longDay(d)}: </span>
+                    {minutes > 0 ? hours(minutes) : <span aria-label="no hours">–</span>}
+                  </span>
+                </li>
+              );
             })}
           </ul>
         </section>
