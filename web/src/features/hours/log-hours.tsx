@@ -143,7 +143,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
   const [message, setMessage] = useState<string | null>(null);
   const save = $api.useMutation("put", "/api/me/timesheet/entries");
 
-  // Only show "doesn't look right" once someone has typed in that box.
+  // Validate on blur or submit so partial entries such as "7:" do not shift the form.
   const errors: Record<string, string> = {};
   for (const d of days) {
     const p = parseDayHours(drafts[d] ?? "");
@@ -206,7 +206,8 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
       {days.length === 0 ? (
         <EmptyState title="Nothing to log yet" level={2}>This pay period hasn&apos;t started. Come back on {formatDayLabel(start_date)}.</EmptyState>
       ) : (
-        <form ref={formRef}
+        <form
+          ref={formRef}
           className="flex flex-col gap-4"
           noValidate
           onSubmit={(e) => {
@@ -222,16 +223,16 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
                   <span className="num">{formatHours(totalMinutes(week, drafts, sheet.entries))} h</span>
                 </h2>
                 {week.map((iso) => (
-              <DayRow
-                key={iso}
-                iso={iso}
-                isToday={iso === today}
-                onBlur={() => setTouched((prev) => new Set(prev).add(iso))}
-                value={drafts[iso] ?? ""}
-                error={errors[iso]}
-                readOnly={!editable}
-                onChange={(v) => edit(iso, v)}
-              />
+                  <DayRow
+                    key={iso}
+                    iso={iso}
+                    isToday={iso === today}
+                    onBlur={() => setTouched((prev) => new Set(prev).add(iso))}
+                    value={drafts[iso] ?? ""}
+                    error={errors[iso]}
+                    readOnly={!editable}
+                    onChange={(v) => edit(iso, v)}
+                  />
                 ))}
               </div>
             ))}
