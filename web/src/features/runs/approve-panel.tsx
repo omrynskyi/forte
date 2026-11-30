@@ -47,6 +47,7 @@ export function ApprovePanel({ run }: { run: Run }) {
   );
   const live: Run = runQuery.data ?? run;
 
+  const [openedPaid] = useState(live.state === "paid");
   const [celebrateHandoff, setCelebrateHandoff] = useState(false);
 
   // Refresh the lists and the dashboard the moment payment settles.
@@ -71,7 +72,7 @@ export function ApprovePanel({ run }: { run: Run }) {
     case "processing":
       return <Processing run={live} celebrate={celebrateHandoff} lostContact={runQuery.isError} onChanged={showRunNow} />;
     case "paid":
-      return <Paid run={live} />;
+      return <Paid run={live} animate={!openedPaid} />;
     case "failed":
       return <Failed run={live} onChanged={showRunNow} />;
     default:
@@ -354,16 +355,16 @@ function StepMark({ status }: { status: ProcessingStep["status"] }) {
 // ---------------------------------------------------------------------------------------------
 // Paid and failed
 
-function Paid({ run }: { run: Run }) {
+function Paid({ run, animate }: { run: Run; animate: boolean }) {
   return (
     <section aria-label="Payment result" className="rounded-lg border border-line bg-card p-6 sm:p-8">
       <div className="flex items-center gap-4">
         <svg
           aria-hidden="true" viewBox="0 0 56 56" width="56" height="56"
-          className="shrink-0"
+          className={animate ? "shrink-0 payroll-confirmation-mark" : "shrink-0"}
         >
           <circle cx="28" cy="28" r="27" className="fill-ink" />
-          <path d="m16 28 8 8 16-17" pathLength="1" fill="none" className="stroke-on-ink"
+          <path d="m16 28 8 8 16-17" pathLength="1" fill="none" className="payroll-check stroke-on-ink"
             strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <div>
