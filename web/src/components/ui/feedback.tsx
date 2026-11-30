@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import { apiErrorMessage } from "@/lib/api/client";
 
+import { Skeleton, SkeletonRows, type RowLayout } from "./loading";
 import { cx } from "./cx";
 import { Button } from "./index";
 
@@ -161,7 +162,22 @@ export function EmptyState({
   );
 }
 
-export function LoadingState({ label = "Loading" }: { label?: string }) {
+export function LoadingState({ label = "Loading", layout, className }: {
+  label?: string;
+  layout?: RowLayout | "card" | "detail";
+  className?: string;
+}) {
+  if (layout) {
+    return (
+      <div role="status" className={cx("w-full", className)}>
+        <span className="sr-only">{label}…</span>
+        {(layout === "detail" || layout === "hours" || layout === "form") && <Skeleton className="mb-5 h-8 w-2/3 max-w-xs" />}
+        {(layout === "card" || layout === "detail" || layout === "hours") && <Skeleton className="mb-4 h-32 w-full rounded-lg" />}
+        {layout !== "card" && <SkeletonRows layout={layout === "detail" ? "list" : layout} count={layout === "hours" ? 7 : 4} />}
+      </div>
+    );
+  }
+
   return (
     <div role="status" className="flex items-center gap-3 p-8 text-base text-ink-muted">
       <span aria-hidden className="size-3 animate-pulse rounded-full bg-mark" />
@@ -244,7 +260,7 @@ export function ConfirmDialog({
           <Button onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </Button>
-          <Button variant="primary" onClick={onConfirm} disabled={busy}>
+          <Button variant="primary" onClick={onConfirm} loading={busy}>
             {confirmLabel}
           </Button>
         </div>

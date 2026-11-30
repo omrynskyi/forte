@@ -230,8 +230,8 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
 
           {editable && (
             <div className="flex flex-col items-stretch gap-3">
-              <Button type="submit" variant="primary" block disabled={!canSave}>
-                {save.isPending ? "Saving…" : rejected ? "Save and send again" : "Save hours"}
+              <Button loading={save.isPending} type="submit" variant="primary" block disabled={!canSave}>
+                {rejected ? "Save and send again" : "Save hours"}
               </Button>
               {!dirty && !rejected && !justSaved && <p className="text-note m-0">Change a day to save.</p>}
               {justSaved && (

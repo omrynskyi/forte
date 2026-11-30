@@ -296,10 +296,10 @@ function ManagerPanel({ run }: { run: Run }) {
   }
 }
 
-const BUTTON_LABEL: Record<RunButton, { idle: string; busy: string }> = {
-  submit: { idle: "Submit for approval", busy: "Submitting…" },
-  return_to_draft: { idle: "Return to draft", busy: "Returning to draft…" },
-  cancel: { idle: "Cancel payroll", busy: "Cancelling…" },
+const BUTTON_LABEL: Record<RunButton, string> = {
+  submit: "Submit for approval",
+  return_to_draft: "Return to draft",
+  cancel: "Cancel payroll",
 };
 
 function Actions({ run, footnote }: { run: Run; footnote?: string }) {
@@ -344,12 +344,12 @@ function Actions({ run, footnote }: { run: Run; footnote?: string }) {
       )}
       {main.map((b) => (
         <Button key={b} block variant={b === "submit" ? "primary" : "secondary"} onClick={fire[b as Exclude<RunButton, "cancel">]} disabled={busy}>
-          {pending[b] ? BUTTON_LABEL[b].busy : BUTTON_LABEL[b].idle}
+          {BUTTON_LABEL[b]}
         </Button>
       ))}
       {showRecalc && (
-        <Button block onClick={() => recalc.mutate(path, handlers)} disabled={busy}>
-          {recalc.isPending ? "Recalculating…" : "Recalculate"}
+        <Button loading={recalc.isPending} block onClick={() => recalc.mutate(path, handlers)} disabled={busy}>
+          Recalculate
         </Button>
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -366,7 +366,7 @@ function Actions({ run, footnote }: { run: Run; footnote?: string }) {
       <ConfirmDialog
         open={confirmCancel}
         title="Cancel this payroll?"
-        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel payroll"}
+        confirmLabel="Cancel payroll"
         cancelLabel="Keep it"
         busy={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}

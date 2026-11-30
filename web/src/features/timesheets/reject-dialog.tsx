@@ -42,7 +42,7 @@ export function RejectDialog({
     <ConfirmDialog
       open
       title={`Send ${name}'s hours back?`}
-      confirmLabel={busy ? "Sending back…" : "Send back"}
+      confirmLabel="Send back"
       busy={busy}
       onConfirm={confirm}
       onCancel={onCancel}

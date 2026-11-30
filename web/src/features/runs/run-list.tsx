@@ -125,8 +125,8 @@ function NextAction({ period }: { period: PayPeriod }) {
           Open {formatShortDate(period.pay_date)} payroll
         </Button>
       ) : (
-        <Button variant="primary" onClick={onCreate} disabled={create.isPending}>
-          {create.isPending ? "Starting payroll…" : `Start ${formatShortDate(period.pay_date)} payroll`}
+        <Button variant="primary" onClick={onCreate} loading={create.isPending}>
+          {`Start ${formatShortDate(period.pay_date)} payroll`}
         </Button>
       )}
       {existing && (

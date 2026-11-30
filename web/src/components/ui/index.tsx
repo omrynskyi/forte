@@ -8,11 +8,13 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { formatCents } from "@/lib/money";
 
+import { Spinner } from "./loading";
 import { cx } from "./cx";
 import { Heading } from "./feedback";
 import type { HeadingLevel } from "./feedback";
 
 export { cx } from "./cx";
+export * from "./loading";
 export * from "./fields";
 export * from "./feedback";
 export * from "./run-tracker";
@@ -35,10 +37,19 @@ export function buttonClass({ variant = "secondary", size = "md", block = false 
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; block?: boolean };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; block?: boolean; loading?: boolean };
 
-export function Button({ variant = "secondary", size = "md", block, className, type = "button", ...rest }: ButtonProps) {
-  return <button type={type} className={cx(buttonClass({ variant, size, block }), className)} {...rest} />;
+export function Button({ variant = "secondary", size = "md", block, className, type = "button", loading, disabled, children, ...rest }: ButtonProps) {
+  return (
+    <button type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={cx("relative", buttonClass({ variant, size, block }), className)} {...rest}>
+      {loading ? (
+        <>
+          <span className="inline-flex items-center gap-2 opacity-0">{children}</span>
+          <span className="absolute inset-0 flex items-center justify-center"><Spinner /></span>
+        </>
+      ) : children}
+    </button>
+  );
 }
 
 /** A link that looks like <Button> (a <button> can't navigate). */

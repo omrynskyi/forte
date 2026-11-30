@@ -73,8 +73,8 @@ export function DevSwitcher() {
                     <span className="text-base font-medium text-ink">{u.display_name}</span>
                     <span className="text-note break-all">{u.email}</span>
                   </div>
-                  <Button size="sm" onClick={() => signInAs(u.email)} disabled={login.isPending}>
-                    {pending === u.email ? "Signing in…" : "Sign in"}
+                  <Button loading={pending === u.email} size="sm" onClick={() => signInAs(u.email)} disabled={login.isPending}>
+                    Sign in
                   </Button>
                 </li>
               ))}

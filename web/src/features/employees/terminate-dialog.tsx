@@ -122,7 +122,7 @@ export function TerminateSection({ employee, own }: { employee: Employee; own: b
       <ConfirmDialog
         open={open}
         title={`End ${employee.first_name}'s employment`}
-        confirmLabel={terminate.isPending ? "Ending…" : "End employment"}
+        confirmLabel="End employment"
         busy={terminate.isPending}
         footnote="This can't be undone from here."
         onConfirm={submit}

@@ -150,7 +150,7 @@ function TopBar({ me, pathname }: { me: Me; pathname: string }) {
         <span className="wordmark text-xl">Forté</span>
       )}
       {showSignOut && (
-        <Button variant="quiet" disabled={logout.isPending} onClick={() => logout.mutate({})}>
+        <Button variant="quiet" loading={logout.isPending} onClick={() => logout.mutate({})}>
           Sign out
         </Button>
       )}

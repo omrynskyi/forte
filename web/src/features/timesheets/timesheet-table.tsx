@@ -191,8 +191,8 @@ function SheetRows({
           <td className={cx(CELL, PINNED)}>
             <div className="flex items-center justify-end gap-2">
               {canApprove(sheet, locked) && (
-                <Button variant="primary" size="sm" disabled={anyBusy} onClick={() => onApprove(sheet)}>
-                  {busy ? "Approving…" : "Approve"}
+                <Button loading={busy} variant="primary" size="sm" disabled={anyBusy} onClick={() => onApprove(sheet)}>
+                  Approve
                   <span className="sr-only"> {name}&apos;s hours</span>
                 </Button>
               )}
