@@ -299,7 +299,7 @@ export function PaystubDetail() {
     return (
       <div className="flex flex-col gap-4 p-6">
         <BackLink />
-        <ErrorState error={stub.error} onRetry={() => stub.refetch()} title="We couldn't load this paystub" />
+        <ErrorState error={stub.error} onRetry={() => stub.refetch()} title="We couldn't load this paystub" level={1} />
       </div>
     );
   }

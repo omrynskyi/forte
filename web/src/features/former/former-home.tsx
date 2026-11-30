@@ -23,7 +23,6 @@ function StubRow({ stub, withYear, first }: { stub: Schemas["PaystubSummary"]; w
     >
       <Link
         href={`/me/paystubs/${stub.id}`}
-        aria-label={`Open paystub for ${day}`}
         className="flex min-h-14 items-center justify-between gap-4"
       >
         <span className="flex min-w-0 flex-col items-start gap-1.5">
@@ -48,6 +47,7 @@ function StubRow({ stub, withYear, first }: { stub: Schemas["PaystubSummary"]; w
       <div role="group" aria-label={`Actions for the ${day} paystub`} className="flex flex-wrap items-start gap-3">
         <Link
           href={`/me/paystubs/${stub.id}`}
+          aria-label={`Open paystub for ${day}`}
           className="inline-flex h-11 items-center justify-center rounded-full border-2 border-ink px-6 font-semibold hover:bg-paper-alt"
         >
           Open

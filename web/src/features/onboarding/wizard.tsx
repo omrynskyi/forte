@@ -12,7 +12,7 @@
  * it are done. The shell hides the tab bar here and shows a slim header with Sign out.
  */
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 
 import { ErrorState, LoadingState } from "@/components/ui";
 import { $api } from "@/lib/api/client";
@@ -77,8 +77,15 @@ function StepScreen({ step }: { step: Step }) {
     if (redirectTo) router.replace(redirectTo);
   }, [redirectTo, router]);
 
-  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} />;
-  if (profile.isError) return <ErrorState error={profile.error} onRetry={() => profile.refetch()} />;
+  // Each step is a new "page" to a keyboard or screen-reader user: start them at its heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const ready = !!me.data && !!profile.data && !redirectTo;
+  useEffect(() => {
+    if (ready) headingRef.current?.focus({ preventScroll: true });
+  }, [ready, step]);
+
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} level={1} />;
+  if (profile.isError) return <ErrorState error={profile.error} onRetry={() => profile.refetch()} level={1} />;
   if (!me.data || !profile.data || redirectTo) return <LoadingState label="Loading your setup" />;
 
   const p = profile.data;
@@ -90,7 +97,9 @@ function StepScreen({ step }: { step: Step }) {
       <div className="flex flex-col gap-6 px-6 pt-8 pb-6">
         <Progress step={step} />
         <div className="flex flex-col gap-2">
-          <h1 className="text-title m-0">{COPY[step].title(p)}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-title m-0">
+            {COPY[step].title(p)}
+          </h1>
           <p className="text-lead m-0">{COPY[step].lead(p)}</p>
         </div>
       </div>
@@ -138,6 +147,6 @@ export function OnboardingIndex() {
     if (first === undefined) return;
     router.replace(first === null ? "/me" : STEP_PATHS[first]);
   }, [first, router]);
-  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} />;
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} level={1} />;
   return <LoadingState label="Loading your setup" />;
 }

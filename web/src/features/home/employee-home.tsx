@@ -56,7 +56,7 @@ function NextPayCard({ home }: { home: Home }) {
         </p>
         {upcoming ? (
           <>
-            <div className="font-display text-[56px] leading-[60px] font-semibold tracking-[-0.02em]">
+            <div className="font-display text-[44px] leading-[48px] font-semibold tracking-[-0.02em] min-[360px]:text-[56px] min-[360px]:leading-[60px]">
               <Money cents={upcoming.net_cents} />
             </div>
             <p className="m-0 text-sm leading-5 text-on-tile-soft">
@@ -125,7 +125,7 @@ export function EmployeeHome() {
   if (home.isError) {
     return (
       <div className="p-6">
-        <ErrorState error={home.error} onRetry={() => home.refetch()} />
+        <ErrorState error={home.error} onRetry={() => home.refetch()} level={1} />
       </div>
     );
   }

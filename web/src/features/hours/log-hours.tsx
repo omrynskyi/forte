@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { Banner, Button, Card, EmptyState, ErrorState, LoadingState } from "@/components/ui";
+import { Banner, Button, Card, EmptyState, ErrorState, LoadingState, borderFor } from "@/components/ui";
 import { $api, apiErrorCode, apiErrorMessage } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
 import { formatHours } from "@/lib/money";
@@ -105,9 +105,9 @@ function DayRow({
               onChange={(e) => onChange(e.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className={`num box-border h-12 w-28 shrink-0 rounded-sm border bg-card px-4 text-right text-base text-ink placeholder:text-ink-muted ${
-                error ? "border-2 border-alert" : "border-line"
-              }`}
+              className={`num box-border h-12 w-28 shrink-0 rounded-sm border bg-card px-4 text-right text-base text-ink placeholder:text-ink-muted ${borderFor(
+                error,
+              )}`}
             />
           </>
         )}
@@ -195,7 +195,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
       {notice && <Notice notice={notice} />}
 
       {days.length === 0 ? (
-        <EmptyState title="Nothing to log yet">This pay period hasn&apos;t started. Come back on {formatDayLabel(start_date)}.</EmptyState>
+        <EmptyState title="Nothing to log yet" level={2}>This pay period hasn&apos;t started. Come back on {formatDayLabel(start_date)}.</EmptyState>
       ) : (
         <form
           className="flex flex-col gap-4"
@@ -295,7 +295,7 @@ export function LogHours() {
     if (code === "no_open_period") {
       return (
         <div className="p-6">
-          <EmptyState title="No pay period is open">
+          <EmptyState title="No pay period is open" level={1}>
             There&apos;s no pay period to log hours for right now. Check back after your next one starts.
           </EmptyState>
         </div>
@@ -303,7 +303,7 @@ export function LogHours() {
     }
     return (
       <div className="p-6">
-        <ErrorState error={sheet.error} onRetry={() => sheet.refetch()} />
+        <ErrorState error={sheet.error} onRetry={() => sheet.refetch()} level={1} />
       </div>
     );
   }

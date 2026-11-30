@@ -150,7 +150,7 @@ function TopBar({ me, pathname }: { me: Me; pathname: string }) {
         <span className="font-display text-total">Forté</span>
       )}
       {showSignOut && (
-        <Button variant="quiet" size="sm" disabled={logout.isPending} onClick={() => logout.mutate({})}>
+        <Button variant="quiet" disabled={logout.isPending} onClick={() => logout.mutate({})}>
           Sign out
         </Button>
       )}
@@ -181,7 +181,7 @@ export function EmployeeShell({ children }: { children: ReactNode }) {
     return (
       <Frame>
         <div className="p-6">
-          <ErrorState error={meQuery.error} onRetry={() => meQuery.refetch()} />
+          <ErrorState error={meQuery.error} onRetry={() => meQuery.refetch()} level={1} />
         </div>
       </Frame>
     );

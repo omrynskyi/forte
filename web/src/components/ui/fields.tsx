@@ -64,8 +64,9 @@ function Shell({
   );
 }
 
-function borderFor(error?: string) {
-  return error ? "border-2 border-alert" : "border-line";
+/** Field edges use `mark` (about 4.3:1) so the control is visible at the 3:1 WCAG 1.4.11 asks for; `line` is only ~1.4:1. */
+export function borderFor(error?: string) {
+  return error ? "border-2 border-alert" : "border-mark";
 }
 
 export type TextFieldProps = FieldShellProps & Omit<InputHTMLAttributes<HTMLInputElement>, "className">;
