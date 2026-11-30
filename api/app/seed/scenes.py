@@ -528,7 +528,12 @@ def format_summary(result: SeedResult) -> str:
     return (
         f"Scene {result.scene}: {result.data.company.legal_name}\n{table}\n"
         f"Current pay date: {result.data.current_period.pay_date}\n"
-        f"Approval cutoff: {result.data.current_period.cutoff_at.isoformat()}\n"
+        + (
+            f"Rehearsal Monday: {result.data.current_period.start_date} (team baseline: 1440 minutes)\n"
+            if result.scene == "demo"
+            else ""
+        )
+        + f"Approval cutoff: {result.data.current_period.cutoff_at.isoformat()}\n"
         "Previous run: paid.\n"
         + (
             "Current run: paid (Rosa and Sam onboarded; recovery at Act 6)."
