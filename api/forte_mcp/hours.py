@@ -32,3 +32,13 @@ def register(server, call):
         if end_date:
             params["end_date"] = end_date.isoformat()
         return call("GET", "/api/reports/team-hours", params=params)
+
+    @server.tool()
+    def get_my_hours() -> dict:
+        """Show my dated entries and total logged minutes for the open pay period."""
+        return call("GET", "/api/reports/my-hours")
+
+    @server.tool()
+    def list_timesheets_to_review(view: Literal["open", "rejected", "zero_hours"] = "open") -> dict:
+        """Staff: list open timesheets with logged time, rejected sheets, or hourly employees with zero logged hours."""
+        return {"timesheets": call("GET", "/api/reports/timesheet-queue", params={"view": view})}

@@ -2189,6 +2189,45 @@
         "title": "PaystubSummary",
         "type": "object"
       },
+      "PersonalHours": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimeEntryIn"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "period_id": {
+            "format": "uuid",
+            "title": "Period Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_minutes": {
+            "title": "Total Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period_id",
+          "start_date",
+          "end_date",
+          "entries",
+          "total_minutes"
+        ],
+        "title": "PersonalHours",
+        "type": "object"
+      },
       "PersonalInfoIn": {
         "description": "Onboarding step 1 (Emp-Onboard-1). Legal name is confirmed here.",
         "properties": {
@@ -2346,6 +2385,54 @@
           "end_date"
         ],
         "title": "ProfileOut",
+        "type": "object"
+      },
+      "QueueRow": {
+        "properties": {
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "employee_name": {
+            "title": "Employee Name",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimesheetStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timesheet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Id"
+          },
+          "total_minutes": {
+            "title": "Total Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_name",
+          "timesheet_id",
+          "status",
+          "total_minutes"
+        ],
+        "title": "QueueRow",
         "type": "object"
       },
       "RevealIn": {
@@ -5192,6 +5279,27 @@
         ]
       }
     },
+    "/api/reports/my-hours": {
+      "get": {
+        "operationId": "personal_hours_api_reports_my_hours_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalHours"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Personal Hours",
+        "tags": [
+          "timesheets"
+        ]
+      }
+    },
     "/api/reports/team-hours": {
       "get": {
         "description": "Sum recorded time in the open period, including sheets awaiting approval.",
@@ -5270,6 +5378,58 @@
           }
         },
         "summary": "Team Hours",
+        "tags": [
+          "timesheets"
+        ]
+      }
+    },
+    "/api/reports/timesheet-queue": {
+      "get": {
+        "operationId": "review_queue_api_reports_timesheet_queue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "rejected",
+                "zero_hours"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueRow"
+                  },
+                  "title": "Response Review Queue Api Reports Timesheet Queue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Queue",
         "tags": [
           "timesheets"
         ]
