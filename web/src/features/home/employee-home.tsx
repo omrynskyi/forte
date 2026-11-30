@@ -92,7 +92,7 @@ function RecentStubs({ stubs }: { stubs: Home["recent"] }) {
         <ul className="m-0 list-none overflow-hidden rounded-lg border border-line bg-card p-0">
           {stubs.slice(0, 3).map((stub) => (
             <li key={stub.id} className="border-b border-line last:border-b-0">
-              <Link href={`/me/paystubs/${stub.id}`} className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 hover:bg-paper-alt">
+              <Link href={`/me/paystubs/${stub.id}`} className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 hover:bg-paper-alt focus-visible:bg-paper-alt focus-visible:underline">
                 <span className="font-medium">{formatShortDay(stub.pay_date)}</span>
                 <span className="flex items-center gap-2">
                   <Money cents={stub.net_cents} className="font-medium" />

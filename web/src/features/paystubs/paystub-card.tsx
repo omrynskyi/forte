@@ -13,7 +13,7 @@ export function PaystubCard({ stub }: { stub: Summary }) {
   const badges = stubBadges(stub);
   return (
     <li className="border-b border-line last:border-b-0">
-      <Link href={`/me/paystubs/${stub.id}`} className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 hover:bg-paper-alt">
+      <Link href={`/me/paystubs/${stub.id}`} className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 hover:bg-paper-alt focus-visible:bg-paper-alt focus-visible:underline">
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span className="font-medium">{formatShortDay(stub.pay_date)}</span>
           <span className="text-note">{stubSubtitle(stub)}</span>
