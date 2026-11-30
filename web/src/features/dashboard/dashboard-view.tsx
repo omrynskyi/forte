@@ -8,6 +8,7 @@
  * Layout: title + quiet work-period/payday metadata; then one run card (status, total, track, the one
  * action) beside the countdown and "Needs attention"; then recent activity.
  */
+import { Skeleton } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { liveRunId } from "../runs/run-format";
@@ -270,7 +271,6 @@ function RecentActivity({ items, serverTime }: { items: Dashboard["recent_activi
 
 /** Same grid as the loaded page so nothing jumps when the data arrives. */
 function DashboardSkeleton() {
-  const block = "animate-pulse rounded-lg bg-paper-alt";
   return (
     <div role="status" aria-busy="true" className="flex flex-col gap-10">
       <span className="sr-only">Loading your home page…</span>
@@ -279,13 +279,13 @@ function DashboardSkeleton() {
         <div className="h-6 w-[28rem] max-w-full animate-pulse rounded-sm bg-paper-alt" />
       </div>
       <div aria-hidden className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className={cx(block, "h-96")} />
+        <Skeleton className="h-96 rounded-lg" />
         <div className="flex flex-col gap-6">
-          <div className={cx(block, "h-40")} />
-          <div className={cx(block, "h-40")} />
+          <Skeleton className="h-40 rounded-lg" />
+          <Skeleton className="h-40 rounded-lg" />
         </div>
       </div>
-      <div aria-hidden className={cx(block, "h-56")} />
+      <Skeleton className="h-56 rounded-lg" />
     </div>
   );
 }

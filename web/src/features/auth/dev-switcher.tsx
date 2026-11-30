@@ -35,7 +35,7 @@ export function DevSwitcher() {
 
   let body;
   if (users.isPending) {
-    body = <LoadingState label="Loading people" />;
+    body = <LoadingState layout="list" label="Loading people" />;
   } else if (users.isError && apiErrorCode(users.error) === "not_found") {
     body = (
       <EmptyState title="The dev switcher is turned off here.">

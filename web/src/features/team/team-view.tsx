@@ -142,7 +142,7 @@ export function TeamView() {
           {notice && <Banner tone="info" title={notice} />}
 
           {isPending ? (
-            <LoadingState label="Loading your team" />
+            <LoadingState layout="table" label="Loading your team" />
           ) : loadError ? (
             <ErrorState error={loadError} onRetry={retry} title="We couldn't load your team" />
           ) : members && members.length === 0 ? (

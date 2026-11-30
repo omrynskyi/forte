@@ -10,7 +10,7 @@ import { RunTable } from "../runs/run-table";
 export function RunsTab() {
   const query = $api.useQuery("get", "/api/runs", {});
 
-  if (query.isPending) return <LoadingState label="Loading payroll" />;
+  if (query.isPending) return <LoadingState layout="table" label="Loading payroll" />;
   if (query.error || !query.data) {
     return <ErrorState error={query.error} title="We couldn't load payroll" onRetry={() => void query.refetch()} />;
   }

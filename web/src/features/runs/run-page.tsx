@@ -63,7 +63,7 @@ export function RunPage() {
   const { data: me } = useMe();
   const error: unknown = query.error;
 
-  if (query.isPending) return <LoadingState label="Loading payroll" />;
+  if (query.isPending) return <LoadingState layout="detail" label="Loading payroll" />;
   if (error || !query.data) {
     return (
       <div className="flex max-w-2xl flex-col gap-4">

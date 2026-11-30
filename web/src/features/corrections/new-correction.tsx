@@ -70,7 +70,7 @@ function Loader({ itemId }: { itemId: string }) {
   const query = $api.useQuery("get", "/api/paystubs/{item_id}", { params: { path: { item_id: itemId } } });
   const error: unknown = query.error;
 
-  if (query.isPending) return <LoadingState label="Loading the original paycheck" />;
+  if (query.isPending) return <LoadingState layout="form" label="Loading the original paycheck" />;
   if (error || !query.data) {
     return (
       <div className="flex max-w-2xl flex-col gap-4">

@@ -116,7 +116,7 @@ export function EmployeeList() {
       {adding && <AddEmployee id="add-employee" />}
 
       {isPending ? (
-        <LoadingState label="Loading your team" />
+        <LoadingState layout="table" label="Loading your team" />
       ) : error ? (
         <ErrorState error={error} onRetry={retry} title="We couldn't load your team" />
       ) : data.length === 0 ? (

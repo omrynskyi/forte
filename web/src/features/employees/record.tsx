@@ -158,7 +158,7 @@ export function EmployeeRecord() {
     params: { path: { employee_id: employeeId } },
   });
 
-  if (query.isPending) return <LoadingState label="Loading this employee" />;
+  if (query.isPending) return <LoadingState layout="detail" label="Loading this employee" />;
   if (query.error) {
     const missing = apiErrorCode(query.error) === "not_found";
     return (

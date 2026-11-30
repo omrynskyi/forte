@@ -81,7 +81,7 @@ function Wizard({ hasCompany, companyName }: { hasCompany: boolean; companyName:
   if (hasCompany && companyQuery.isError) {
     return <ErrorState error={companyQuery.error} onRetry={() => void companyQuery.refetch()} />;
   }
-  if (hasCompany && !company) return <LoadingState label="Loading your setup" />;
+  if (hasCompany && !company) return <LoadingState layout="form" label="Loading your setup" />;
 
   const active = resolveActiveStep(setup, picked);
   const allDone = doneCount(setup) === STEPS.length;
