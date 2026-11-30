@@ -1,7 +1,7 @@
-import { TaskPlaceholder } from "@/components/ui";
+import { HistoryView } from "@/features/history/history-view";
 
 export const metadata = { title: "History and audit log" };
 
 export default function StaffAdminHistoryPage() {
-  return <TaskPlaceholder task="C-11" title="History and audit log" design="Admin-History" />;
+  return <HistoryView />;
 }

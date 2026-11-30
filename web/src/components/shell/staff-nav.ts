@@ -23,6 +23,7 @@ export const MANAGER_NAV: readonly NavItem[] = [
   { label: "Timesheets", href: "/timesheets" },
   { label: "Payroll runs", href: "/payroll" },
   { label: "Corrections", href: "/corrections" },
+  { label: "Audit log", href: "/admin/history?tab=audit" },
 ];
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
@@ -45,13 +46,17 @@ function isPrefix(pathname: string, href: string): boolean {
 export function activeHref(items: readonly NavItem[], pathname: string): string | null {
   let best: string | null = null;
   for (const { href } of items) {
-    if (isPrefix(pathname, href) && (best === null || href.length > best.length)) best = href;
+    const path = href.split("?")[0]; // a link may carry a query (the PM "Audit log" link)
+    if (isPrefix(pathname, path) && (best === null || path.length > best.split("?")[0].length)) best = href;
   }
   return best;
 }
 
+/** Pages under /admin that a Payroll Manager may open (C-11: they see only their own audit entries). */
+const MANAGER_ADMIN_PATHS: readonly string[] = ["/admin/history"];
+
 export function isAdminOnlyPath(pathname: string): boolean {
-  return isPrefix(pathname, "/admin");
+  return isPrefix(pathname, "/admin") && !MANAGER_ADMIN_PATHS.some((p) => isPrefix(pathname, p));
 }
 
 export type StaffGuard = { kind: "ok"; role: StaffRole } | { kind: "redirect"; to: string };
@@ -60,7 +65,7 @@ export type StaffGuard = { kind: "ok"; role: StaffRole } | { kind: "redirect"; t
  * Does this signed-in user belong in the staff app, on this path?
  * - no company, former, or employee role -> `home` (the caller passes homePathFor(me); kept as an
  *   argument so this file has no runtime imports and runs under `node --test`)
- * - Payroll Manager on /admin/* -> /payroll (Admin-only area)
+ * - Payroll Manager on /admin/* -> /payroll (Admin-only area), except /admin/history
  */
 export function staffGuard(me: Me, pathname: string, home: string): StaffGuard {
   const m = me.membership;
