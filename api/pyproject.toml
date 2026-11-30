@@ -16,6 +16,7 @@ dependencies = [
     "httpx>=0.27",
     "boto3>=1.35",      # S3 / MinIO object storage for paystub PDFs (D16)
     "reportlab>=4.2",   # paystub PDF rendering (A-12); pure Python, no Cairo/Pango system deps
+    "mcp>=1.12,<2",
 ]
 
 [dependency-groups]
