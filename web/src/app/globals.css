@@ -248,3 +248,25 @@ body {
 .track > li.is-alert .dot {
   border-color: var(--alert);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .payroll-confirmation-mark circle {
+    transform-origin: center;
+    animation: payroll-seal-in 360ms ease-out both;
+  }
+
+  .payroll-confirmation-mark path {
+    stroke-dasharray: 1;
+    animation: payroll-check-in 440ms 160ms ease-out both;
+  }
+
+  @keyframes payroll-seal-in {
+    from { transform: scale(0.72); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes payroll-check-in {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+}

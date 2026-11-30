@@ -47,6 +47,8 @@ export function ApprovePanel({ run }: { run: Run }) {
   );
   const live: Run = runQuery.data ?? run;
 
+  const [openedPaid] = useState(live.state === "paid");
+
   // Refresh the lists and the dashboard the moment payment settles.
   const previousState = useRef(live.state);
   useEffect(() => {
@@ -67,7 +69,7 @@ export function ApprovePanel({ run }: { run: Run }) {
     case "processing":
       return <Processing run={live} lostContact={runQuery.isError} onChanged={showRunNow} />;
     case "paid":
-      return <Paid run={live} />;
+      return <Paid run={live} animate={!openedPaid} />;
     case "failed":
       return <Failed run={live} onChanged={showRunNow} />;
     default:
@@ -325,7 +327,7 @@ function StepMark({ status }: { status: ProcessingStep["status"] }) {
       aria-hidden
       className={
         status === "current"
-          ? "size-5 shrink-0 animate-pulse rounded-full border-2 border-ink bg-ink"
+          ? "size-5 shrink-0 motion-safe:animate-pulse rounded-full border-2 border-ink bg-ink"
           : "size-5 shrink-0 rounded-full border-2 border-line-strong"
       }
     />
@@ -335,19 +337,30 @@ function StepMark({ status }: { status: ProcessingStep["status"] }) {
 // ---------------------------------------------------------------------------------------------
 // Paid and failed
 
-function Paid({ run }: { run: Run }) {
+function Paid({ run, animate }: { run: Run; animate: boolean }) {
   return (
-    <section aria-label="Payment result" className="flex flex-col gap-5 rounded-lg border border-line bg-card p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-subtitle m-0" role="status">
-          Payroll is paid
-        </h2>
-        <p className="m-0 text-sm text-ink-soft">
-          <Money cents={run.totals.net_cents} /> went to {people(run.employee_count)}
-          {run.paid_at ? ` on ${formatCutoff(run.paid_at)}` : ""}. Their paystubs are ready.
-        </p>
+    <section aria-label="Payment result" className="rounded-lg border border-line bg-card p-6 sm:p-8">
+      <div className="flex items-center gap-4">
+        <svg
+          aria-hidden="true" viewBox="0 0 56 56" width="56" height="56"
+          className={animate ? "payroll-confirmation-mark shrink-0" : "shrink-0"}
+        >
+          <circle cx="28" cy="28" r="27" className="fill-ink" />
+          <path d="m16 28 8 8 16-17" pathLength="1" fill="none" className="stroke-on-ink"
+            strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <div>
+          <h2 className="text-heading m-0" role="status">Payroll is paid</h2>
+          {run.paid_at && <p className="text-note m-0">{formatCutoff(run.paid_at)}</p>}
+        </div>
+      </div>
+      <div className="my-5 border-y border-line py-5">
+        <p className="text-title m-0"><Money cents={run.totals.net_cents} /></p>
+        <p className="m-0 mt-1 text-ink-soft">Take-home pay sent to {people(run.employee_count)}.</p>
       </div>
       <CostRows totals={run.totals} settled />
+      <p className="mt-5 mb-0">Paystubs are ready.</p>
+      <p className="text-note m-0 mt-1">This run is locked. Use a correction run to fix a mistake.</p>
     </section>
   );
 }
