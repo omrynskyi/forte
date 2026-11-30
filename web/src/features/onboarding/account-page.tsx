@@ -183,7 +183,7 @@ export function AccountPage() {
       </div>
     );
   }
-  if (!profile.data) return <LoadingState label="Loading your account" />;
+  if (!profile.data) return <LoadingState layout="form" className="px-5 pt-6" label="Loading your account" />;
   // Keyed by employee so the editors never carry state between people.
   return <AccountBody key={profile.data.employee_id} profile={profile.data} />;
 }

@@ -299,7 +299,7 @@ export function PaystubDetail() {
   const { itemId } = useParams<{ itemId: string }>();
   const stub = $api.useQuery("get", "/api/me/paystubs/{item_id}", { params: { path: { item_id: itemId } } });
 
-  if (stub.isPending) return <LoadingState label="Loading your paystub" />;
+  if (stub.isPending) return <LoadingState layout="detail" className="px-5 pt-6" label="Loading your paystub" />;
   if (stub.isError) {
     return (
       <div className="flex flex-col gap-4 p-5">

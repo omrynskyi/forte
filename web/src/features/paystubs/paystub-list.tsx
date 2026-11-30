@@ -16,7 +16,7 @@ export function PaystubList() {
       <h1 className="text-title m-0 text-[28px]">Paystubs</h1>
 
       {stubs.isPending ? (
-        <LoadingState label="Loading your paystubs" />
+        <LoadingState layout="list" label="Loading your paystubs" />
       ) : stubs.isError ? (
         <ErrorState error={stubs.error} onRetry={() => stubs.refetch()} title="We couldn't load your paystubs" level={2} />
       ) : stubs.data.length === 0 ? (

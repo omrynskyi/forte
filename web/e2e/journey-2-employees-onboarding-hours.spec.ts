@@ -229,7 +229,8 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
 
     // Invalid input is flagged in plain words and blocks saving.
     await days.nth(0).fill("abc");
-    await expect(page.getByText("Enter hours like 7.5 or 7:30, up to 24 hours.").first()).toBeVisible();
+    await days.nth(0).blur();
+    await expect(page.getByText(/Enter hours like 7.5 or 7:30, up to 24 hours/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Save hours" })).toBeDisabled();
 
     await days.nth(0).fill("8");

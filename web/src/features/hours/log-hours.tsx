@@ -5,7 +5,7 @@
 // docs/DESIGN_NOTES.md and D14). There is no "submit" step: the manager approves or rejects.
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, useRef } from "react";
 
 import { Banner, Button, Card, EmptyState, ErrorState, LINK, LoadingState, borderFor } from "@/components/ui";
 import { $api, apiErrorCode, apiErrorMessage } from "@/lib/api/client";
@@ -26,6 +26,8 @@ import {
 } from "./hours-logic";
 import type { Drafts, StatusNotice } from "./hours-logic";
 
+import { splitWeeks, weekLabel } from "../timesheets/helpers";
+
 type Sheet = Schemas["TimesheetOut"];
 
 const TIMESHEET_PATH = "/api/me/timesheet";
@@ -44,7 +46,7 @@ function Notice({ notice }: { notice: StatusNotice }) {
   );
 }
 
-function Header({ minutes, range, editable }: { minutes: number; range: string | null; editable: boolean }) {
+function Header({ minutes, range, editable }: { minutes: number | null; range: string | null; editable: boolean }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
@@ -54,7 +56,7 @@ function Header({ minutes, range, editable }: { minutes: number; range: string |
       <div className="flex flex-col gap-1 rounded-lg border border-line bg-card p-5">
         <span className="text-note">So far this pay period</span>
         <span className="text-figure" aria-live="polite">
-          {formatHours(minutes)} hours
+          {minutes === null ? "Total unavailable" : `${formatHours(minutes)} hours`}
         </span>
         {editable && <span className="text-sm text-ink-soft">Enter the hours you worked each day. Type 7.5 or 7:30.</span>}
       </div>
@@ -67,7 +69,7 @@ function DayRow({
   isToday,
   value,
   error,
-  first,
+  onBlur,
   readOnly,
   onChange,
 }: {
@@ -75,7 +77,7 @@ function DayRow({
   isToday: boolean;
   value: string;
   error?: string;
-  first: boolean;
+  onBlur: () => void;
   readOnly: boolean;
   onChange: (value: string) => void;
 }) {
@@ -83,13 +85,13 @@ function DayRow({
   const errorId = `${id}-error`;
   const label = formatDayLabel(iso);
   return (
-    <div className={`flex flex-col gap-1 border-b border-line px-4 py-2 last:border-b-0 ${first ? "" : ""}`}>
+    <div className="flex flex-col gap-1 border-b border-line px-4 py-2 last:border-b-0">
       <div className="flex min-h-12 items-center justify-between gap-4">
         {readOnly ? (
           <>
             <span>
               {label}
-              {isToday && <span className="text-note ml-2">Today</span>}
+              {isToday && <span className="ml-2 rounded-sm border border-line px-1.5 text-xs">Today</span>}
             </span>
             <span className="num font-medium">{value === "" ? "–" : value}</span>
           </>
@@ -97,7 +99,7 @@ function DayRow({
           <>
             <label htmlFor={id} className="flex flex-col">
               <span>{label}</span>
-              {isToday && <span className="text-note">Today</span>}
+              {isToday && <span className="self-start rounded-sm border border-line px-1.5 text-xs">Today</span>}
             </label>
             <input
               id={id}
@@ -107,6 +109,7 @@ function DayRow({
               placeholder="0"
               value={value}
               onChange={(e) => onChange(e.target.value)}
+              onBlur={onBlur}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
               className={`num box-border h-12 w-28 shrink-0 rounded-sm border bg-card px-3.5 text-right text-base text-ink placeholder:text-ink-muted hover:border-ink-soft focus-visible:border-ink ${borderFor(
@@ -128,6 +131,7 @@ function DayRow({
 function HoursForm({ sheet }: { sheet: Sheet }) {
   const queryClient = useQueryClient();
   const { start_date, end_date } = sheet.pay_period;
+  const formRef = useRef<HTMLFormElement>(null);
   const today = todayPacific();
   const days = periodDays(start_date, end_date, today);
   const editable = sheet.editable;
@@ -153,7 +157,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
 
   function edit(iso: string, value: string) {
     setDrafts((prev) => ({ ...prev, [iso]: value }));
-    setTouched((prev) => new Set(prev).add(iso));
+
     setJustSaved(false);
     setMessage(null);
   }
@@ -162,6 +166,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
     const plan = planSave(days, drafts, sheet.entries, rejected);
     if (plan.kind === "invalid") {
       setTouched(new Set(Object.keys(plan.errors)));
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
       setMessage("Fix the hours marked below, then save again.");
       return;
     }
@@ -201,7 +206,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
       {days.length === 0 ? (
         <EmptyState title="Nothing to log yet" level={2}>This pay period hasn&apos;t started. Come back on {formatDayLabel(start_date)}.</EmptyState>
       ) : (
-        <form
+        <form ref={formRef}
           className="flex flex-col gap-4"
           noValidate
           onSubmit={(e) => {
@@ -209,18 +214,26 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
             submit();
           }}
         >
-          <section aria-label="Hours by day" className="flex flex-col overflow-hidden rounded-lg border border-line bg-card">
-            {days.map((iso, i) => (
+          <section aria-label="Hours by day" className="flex flex-col gap-4">
+            {splitWeeks(days).map((week) => (
+              <div key={week[0]} className="rounded-lg border border-line bg-card">
+                <h2 className="m-0 flex justify-between gap-2 border-b border-line p-4 text-sm font-medium">
+                  <span>{weekLabel(week)}</span>
+                  <span className="num">{formatHours(totalMinutes(week, drafts, sheet.entries))} h</span>
+                </h2>
+                {week.map((iso) => (
               <DayRow
                 key={iso}
                 iso={iso}
                 isToday={iso === today}
-                first={i === 0}
+                onBlur={() => setTouched((prev) => new Set(prev).add(iso))}
                 value={drafts[iso] ?? ""}
                 error={errors[iso]}
                 readOnly={!editable}
                 onChange={(v) => edit(iso, v)}
               />
+                ))}
+              </div>
             ))}
           </section>
 
@@ -229,7 +242,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
           )}
 
           {editable && (
-            <div className="flex flex-col items-stretch gap-3">
+            <div className={dirty ? "sticky bottom-[calc(4.25rem+max(1.25rem,env(safe-area-inset-bottom)))] flex flex-col gap-3 bg-paper py-2 [form:has(input:focus)_&]:static" : "flex flex-col gap-3"}>
               <Button loading={save.isPending} type="submit" variant="primary" block disabled={!canSave}>
                 {rejected ? "Save and send again" : "Save hours"}
               </Button>
@@ -263,7 +276,7 @@ function LockedNoSheet() {
   const minutes = home.data?.minutes_this_period;
   return (
     <div className="flex flex-col gap-6 px-5 pt-6 pb-7">
-      <Header minutes={minutes ?? 0} range={null} editable={false} />
+      <Header minutes={minutes ?? null} range={null} editable={false} />
       <Notice notice={statusNotice("locked", false, null, null)!} />
     </div>
   );
@@ -288,7 +301,7 @@ function SalariedNote() {
 export function LogHours() {
   const sheet = $api.useQuery("get", TIMESHEET_PATH, {}, { retry: false, refetchOnWindowFocus: false });
 
-  if (sheet.isPending) return <LoadingState label="Loading your hours" />;
+  if (sheet.isPending) return <LoadingState layout="hours" className="px-5 pt-6" label="Loading your hours" />;
   if (sheet.isError) {
     const code = apiErrorCode(sheet.error);
     if (code === "not_hourly") return <SalariedNote />;
