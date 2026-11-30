@@ -151,8 +151,9 @@ export function EmployeeList() {
           <p id={countId} role="status" className="sr-only">
             {!isPending && (rows.length === 1 ? "1 person shown" : `${rows.length} people shown`)}
           </p>
-<<<<<<< HEAD
-          {rows.length === 0 ? (
+          {isPending ? (
+            <LoadingState layout="table" label="Loading your team" />
+          ) : rows.length === 0 ? (
             <EmptyState
               title={query.trim() ? "No one matches that search" : "No one here"}
               action={query.trim() && <Button onClick={() => {
@@ -161,13 +162,6 @@ export function EmployeeList() {
               }}>Clear search</Button>}
             >
               {query.trim() ? "Check the spelling, or clear the search to see this group." : "Try a different filter."}
-=======
-          {isPending ? (
-            <LoadingState layout="table" label="Loading your team" />
-          ) : rows.length === 0 ? (
-            <EmptyState title={query.trim() ? "No one matches that search" : "No one here"}>
-              {query.trim() ? "Check the spelling, or clear the search to see everyone." : "Try a different filter."}
->>>>>>> ui/96-route-loaders
             </EmptyState>
           ) : (
             <Table caption="Employees" columns={COLUMNS} rows={rows} rowKey={(r) => r.id} marked={needsSetup} />
