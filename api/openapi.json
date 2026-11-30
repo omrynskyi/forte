@@ -1438,6 +1438,85 @@
         "title": "HomeOut",
         "type": "object"
       },
+      "HoursGroup": {
+        "properties": {
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "minutes"
+        ],
+        "title": "HoursGroup",
+        "type": "object"
+      },
+      "HoursReport": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "group_by": {
+            "enum": [
+              "employee",
+              "day",
+              "status"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/HoursGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "pay_period_id": {
+            "format": "uuid",
+            "title": "Pay Period Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "total_minutes": {
+            "title": "Total Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pay_period_id",
+          "start_date",
+          "end_date",
+          "group_by",
+          "total_minutes",
+          "groups"
+        ],
+        "title": "HoursReport",
+        "type": "object"
+      },
       "InviteIn": {
         "description": "Invite an Admin or Payroll Manager. Employees are invited via POST /api/employees (EMP-1).",
         "properties": {
@@ -5110,6 +5189,89 @@
         "summary": "Staff Paystub",
         "tags": [
           "paystubs"
+        ]
+      }
+    },
+    "/api/reports/team-hours": {
+      "get": {
+        "description": "Sum recorded time in the open period, including sheets awaiting approval.",
+        "operationId": "team_hours_api_reports_team_hours_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "default": "employee",
+              "enum": [
+                "employee",
+                "day",
+                "status"
+              ],
+              "title": "Group By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Team Hours",
+        "tags": [
+          "timesheets"
         ]
       }
     },

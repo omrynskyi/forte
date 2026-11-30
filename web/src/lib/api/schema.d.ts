@@ -645,6 +645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/team-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Hours
+         * @description Sum recorded time in the open period, including sheets awaiting approval.
+         */
+        get: operations["team_hours_api_reports_team_hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -1416,6 +1436,42 @@ export interface components {
             /** Recent */
             recent: components["schemas"]["PaystubSummary"][];
             upcoming: components["schemas"]["PaystubSummary"] | null;
+        };
+        /** HoursGroup */
+        HoursGroup: {
+            /** Employee Id */
+            employee_id?: string | null;
+            /** Label */
+            label: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /** HoursReport */
+        HoursReport: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Group By
+             * @enum {string}
+             */
+            group_by: "employee" | "day" | "status";
+            /** Groups */
+            groups: components["schemas"]["HoursGroup"][];
+            /**
+             * Pay Period Id
+             * Format: uuid
+             */
+            pay_period_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Minutes */
+            total_minutes: number;
         };
         /**
          * InviteIn
@@ -3488,6 +3544,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaystubDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_hours_api_reports_team_hours_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+                group_by?: "employee" | "day" | "status";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoursReport"];
                 };
             };
             /** @description Validation Error */

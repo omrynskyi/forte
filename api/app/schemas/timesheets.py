@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -40,3 +40,18 @@ class TimesheetOut(ApiModel):
 
 class ReviewIn(ApiModel):
     note: str | None = None  # required (non-empty) when rejecting
+
+
+class HoursGroup(ApiModel):
+    label: str
+    employee_id: uuid.UUID | None = None
+    minutes: int
+
+
+class HoursReport(ApiModel):
+    pay_period_id: uuid.UUID
+    start_date: date
+    end_date: date
+    group_by: Literal["employee", "day", "status"]
+    total_minutes: int
+    groups: list[HoursGroup]
