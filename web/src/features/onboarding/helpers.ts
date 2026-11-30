@@ -287,15 +287,27 @@ export function toWithholdingBody(form: WithholdingForm) {
 }
 
 /** One line for the account page: "Single · 2 allowances · extra $10.00 federal". */
+/** The filing status as people say it ("Single"), not the form's legal wording (EA2). */
+const FED_STATUS_SHORT: Record<FedStatus, string> = {
+  single: "Single",
+  married_jointly: "Married filing jointly",
+  head_of_household: "Head of household",
+};
+
+/** "Single, no California allowances" — one plain line. */
 export function withholdingSummary(w: WithholdingLike | null | undefined): string {
   if (!w) return "Not set";
-  const parts: string[] = [FED_STATUS_LABELS[w.fed_filing_status]];
-  if (w.fed_multiple_jobs) parts.push("multiple jobs");
-  if (w.fed_dependents_cents > 0) parts.push(`${formatCents(w.fed_dependents_cents)} dependents`);
-  parts.push(`${w.ca_allowances} CA ${w.ca_allowances === 1 ? "allowance" : "allowances"}`);
+  const parts: string[] = [FED_STATUS_SHORT[w.fed_filing_status]];
+  if (w.fed_multiple_jobs) parts.push("more than one job");
+  if (w.fed_dependents_cents > 0) parts.push(`${formatCents(w.fed_dependents_cents)} for dependents`);
+  parts.push(
+    w.ca_allowances === 0
+      ? "no California allowances"
+      : `${w.ca_allowances} California ${w.ca_allowances === 1 ? "allowance" : "allowances"}`,
+  );
   const extra = w.fed_extra_cents + w.ca_extra_cents;
   if (extra > 0) parts.push(`${formatCents(extra)} extra per paycheck`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 // ---------------------------------------------------------------- step 3: direct deposit

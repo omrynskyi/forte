@@ -7,9 +7,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Banner, Button, ConfirmDialog, DateField, RadioGroup, TextField } from "@/components/ui";
+import { Banner, Button, ConfirmDialog, DateField, LINK, RadioGroup, TextField } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
+
+import { scheduleDay } from "../schedule/dates";
 
 import {
   finalPayDue,
@@ -78,40 +80,35 @@ export function TerminateSection({ employee, own }: { employee: Employee; own: b
   };
 
   return (
-    <section
-      aria-labelledby="end-heading"
-      className="flex flex-col gap-6 rounded-lg border border-line p-8"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id="end-heading" className="text-heading m-0">
-          End employment
-        </h2>
-        <p className="m-0 text-ink-soft">
-          California requires final pay on the last day in most cases. Forté prepares a final paycheck for you to
-          review and approve like any other run. {employee.first_name} keeps read-only access to their paystubs and
-          W-2.
-        </p>
-      </div>
-
+    <section aria-labelledby="end-heading" className="flex flex-col gap-2 border-t border-line pt-6">
+      <h2 id="end-heading" className="text-subtitle m-0">
+        End employment
+      </h2>
       {result ? (
         <Banner tone="info" title={`Employment ended. Final pay is due ${formatLongDate(result.final_pay_due_date)}.`}>
+          {employee.end_date && <dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Final pay dates"><div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Last day</dt><dd className="m-0 text-ink">{scheduleDay(employee.end_date)}</dd></div><div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Final paycheck due</dt><dd className="m-0 text-ink">{scheduleDay(result.final_pay_due_date)}</dd></div></dl>}
           <p className="m-0">{result.due_date_rule}</p>
           <p className="m-0 mt-2">
             The final paycheck is waiting as a draft.{" "}
-            <Link href={`/payroll/runs/${result.final_run_id}`} className="font-bold underline underline-offset-3">
-              Open the final paycheck run
+            <Link href={`/payroll/runs/${result.final_run_id}`} className={LINK}>
+              Open the final paycheck
             </Link>
           </p>
         </Banner>
       ) : former ? (
-        <p className="m-0 text-ink">
-          Employment ended{employee.end_date ? ` on ${formatDate(employee.end_date)}` : ""}.
+        <p className="m-0 text-sm text-ink-soft">
+          Employment ended{employee.end_date ? ` on ${formatDate(employee.end_date)}` : ""}. {employee.first_name} keeps read-only
+          access to their paystubs and W-2.
         </p>
       ) : own ? (
-        <p className="m-0 text-ink-soft">You can&apos;t end your own employment. Ask another manager or an admin.</p>
+        <p className="m-0 text-sm text-ink-soft">You can&apos;t end your own employment. Ask another manager or an Admin.</p>
       ) : (
-        <div className="flex">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="m-0 flex-[1_1_20rem] text-sm text-ink-soft">
+            Forté prepares a final paycheck for you to approve. {employee.first_name} keeps read-only access to their paystubs.
+          </p>
           <Button
+            variant="quiet"
             onClick={() => {
               setForm(emptyForm());
               setOpen(true);
@@ -127,6 +124,7 @@ export function TerminateSection({ employee, own }: { employee: Employee; own: b
         title={`End ${employee.first_name}'s employment`}
         confirmLabel={terminate.isPending ? "Ending…" : "End employment"}
         busy={terminate.isPending}
+        footnote="This can't be undone from here."
         onConfirm={submit}
         onCancel={close}
       >
@@ -167,14 +165,14 @@ export function TerminateSection({ employee, own }: { employee: Employee; own: b
             hint="Kept in the audit log."
           />
           {due && (
-            <Banner tone="warning" title={`California final pay is due ${formatLongDate(due.dueDate)}`}>
-              {due.rule} <span className="text-note">(Labor Code §§201–202)</span>
-            </Banner>
+            <div className="flex flex-col gap-2">
+              <dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Final pay dates"><div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Last day</dt><dd className="m-0 text-ink">{scheduleDay(form.endDate)}</dd></div><div className="flex flex-wrap items-baseline gap-1.5"><dt className="text-ink-muted">Final paycheck due</dt><dd className="m-0 text-ink">{scheduleDay(due.dueDate)}</dd></div></dl>
+              <span className="text-sm text-ink-soft">
+                {due.rule} <span className="text-note">(Labor Code §§201–202)</span>
+              </span>
+            </div>
           )}
-          <p className="text-note m-0">
-            This stops regular pay after the last day and creates a draft final paycheck. It can&apos;t be undone
-            from here.
-          </p>
+          <p className="text-note m-0">This stops regular pay after the last day and creates a draft final paycheck.</p>
         </form>
       </ConfirmDialog>
     </section>

@@ -16,6 +16,7 @@ import {
   payBasis,
   runButtons,
   runErrorMessage,
+  leftOutLine,
   submitChecks,
   sumItems,
   type PayPeriod,
@@ -81,7 +82,7 @@ function item(over: Partial<RunItem>): RunItem {
 test("payBasis", () => {
   assert.equal(payBasis(item({}), formatCents, formatHours), "80.0 hours at $24.50");
   assert.equal(payBasis(item({ minutes: 4470, rate_cents: 2200 }), formatCents, formatHours), "74.5 hours at $22.00");
-  assert.equal(payBasis(item({ pay_type: "salary", minutes: null }), formatCents, formatHours), "Salary, per pay period");
+  assert.equal(payBasis(item({ pay_type: "salary", minutes: null }), formatCents, formatHours), "Salary");
 });
 
 test("sumItems stays in integer cents", () => {
@@ -109,21 +110,36 @@ test("blocker reasons are plain sentences", () => {
   );
 });
 
-test("submitChecks", () => {
+test("submitChecks: blocker first, one line for who's left out, then what's fine", () => {
   const ok = submitChecks({ timesheets_unapproved: 0, employee_count: 6, blockers: [] });
-  assert.deepEqual(ok.map((c) => c.ok), [true, true]);
+  assert.deepEqual(ok.map((c) => c.kind), ["ok", "ok"]);
   assert.equal(ok[1].text, "6 people are ready to be paid.");
 
   const bad = submitChecks({
     timesheets_unapproved: 2,
     employee_count: 0,
-    blockers: [{ employee_name: "Rosa Delgado", missing: ["withholding"] }],
+    blockers: [
+      { employee_name: "Rosa Delgado", missing: ["withholding"] },
+      { employee_name: "Sam Whitfield", missing: ["bank_account"] },
+    ],
   });
-  assert.deepEqual(bad.map((c) => c.ok), [false, false, false]);
+  assert.deepEqual(bad.map((c) => c.kind), ["blocker", "blocker", "fyi"]);
   assert.match(bad[0].text, /^2 hourly timesheets aren't approved yet/);
   assert.match(bad[1].text, /can't be submitted/);
-  assert.match(bad[2].text, /^Rosa Delgado is left out/);
+  assert.equal(bad[2].text, "Rosa Delgado and Sam Whitfield aren't in this payroll. They haven't finished onboarding.");
   assert.match(submitChecks({ timesheets_unapproved: 1, employee_count: 1, blockers: [] })[0].text, /^1 hourly timesheet isn't/);
+});
+
+test("leftOutLine", () => {
+  assert.equal(leftOutLine([]), null);
+  assert.equal(
+    leftOutLine([{ employee_name: "Rosa Delgado", missing: ["bank_account"] }]),
+    "Rosa Delgado isn't in this payroll. They haven't finished onboarding.",
+  );
+  assert.equal(
+    leftOutLine([{ employee_name: "Jun Sato", missing: ["inactive"] }]),
+    "Jun Sato is left out because they're no longer employed.",
+  );
 });
 
 test("buttons come only from allowed_actions, in a fixed order", () => {
@@ -143,10 +159,10 @@ test("runErrorMessage never shows a raw code", () => {
   const err = (code: string, message?: string, extra: object = {}) => ({ detail: { code, message, ...extra } });
   assert.equal(
     runErrorMessage(err("separation_of_duties", "x")),
-    "You submitted this run, so a different Admin has to approve it.",
+    "You submitted this payroll, so a different Admin has to approve it.",
   );
-  assert.match(runErrorMessage(err("empty_run", "x")), /^Nobody is in this run yet/);
-  assert.match(runErrorMessage(err("run_exists")), /already exists/);
+  assert.match(runErrorMessage(err("empty_run", "x")), /^Nobody is in this payroll yet/);
+  assert.match(runErrorMessage(err("run_exists")), /already has a payroll/);
   assert.match(runErrorMessage(err("illegal_transition", "This payroll run is submitted, so it can't be submitted.")), /changed since you opened it/);
   assert.equal(runErrorMessage(err("not_implemented", "Not implemented yet.", { task: "A-11" })), "This part of Forté isn't built yet (task A-11).");
   // Unknown code: the API's own plain-language message.

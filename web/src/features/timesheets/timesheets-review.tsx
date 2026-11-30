@@ -1,8 +1,8 @@
 "use client";
 /**
- * Timesheets review (C-07, TIME-2, design: Mgr-Timesheets). A pay period picker (default: the
+ * Timesheets review (C-07, TIME-2, v2 canvas "Approve timesheets"). A pay period picker (default: the
  * period hourly employees are logging into right now), one row per hourly employee, and Approve /
- * Reject (note required). Data: GET /api/pay-periods, GET /api/timesheets?pay_period_id=,
+ * Send back (note required). Data: GET /api/pay-periods, GET /api/timesheets?pay_period_id=,
  * POST /api/timesheets/{id}/approve and /reject. Once the period's run is submitted the sheets are
  * locked and the page is read-only with an explanation.
  */
@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Banner, EmptyState, ErrorState, LoadingState, PageHeader, Select } from "@/components/ui";
+import { Banner, EmptyState, ErrorState, LINK, LoadingState, PageHeader, Select } from "@/components/ui";
 import { $api, apiErrorMessage } from "@/lib/api/client";
 
 import { invalidateRunQueries } from "../runs/run-queries";
@@ -84,16 +84,26 @@ export function TimesheetsReview() {
     );
   }
 
+  // T4: the count of sheets still waiting is the lead, not a line buried under the picker.
+  const summary = sheets && sheets.length > 0 && !locked ? reviewSummary(sheets) : null;
   const header = (
     <PageHeader
-      eyebrow="Timesheets"
       title={selected ? `Hours for ${periodTitle(selected)}` : "Timesheets"}
-      lead="Approve each person's hours before you submit payroll. Once you submit, hours lock."
+      lead={
+        summary ? (
+          <>
+            <strong className="font-medium text-ink">{summary}</strong> Approve hours before payroll is submitted. Then they
+            lock.
+          </>
+        ) : (
+          "Approve each person's hours before payroll is submitted. Then they lock."
+        )
+      }
       actions={
         periods.length > 0 && selected ? (
           <Select
             label="Pay period"
-            className="w-[22rem] max-w-full"
+            className="w-80 max-w-full"
             value={selected.id}
             onChange={(e) => {
               approve.reset();
@@ -125,7 +135,7 @@ export function TimesheetsReview() {
     body = (
       <EmptyState title="No hourly employees in this period">
         Only employees paid by the hour log hours. Salaried employees don&apos;t, and they&apos;re paid the same each period.{" "}
-        <Link href="/employees" className="underline underline-offset-3 hover:decoration-2">
+        <Link href="/employees" className={LINK}>
           Go to employees
         </Link>
       </EmptyState>
@@ -141,7 +151,7 @@ export function TimesheetsReview() {
               <p className="m-0 mt-2">
                 <Link
                   href={`/payroll/runs/${period.regular_run_id}`}
-                  className="font-semibold underline underline-offset-3 hover:decoration-2"
+                  className={LINK}
                 >
                   Open the payroll run
                 </Link>
@@ -154,7 +164,6 @@ export function TimesheetsReview() {
             {apiErrorMessage(approveError)}
           </Banner>
         )}
-        {!locked && <p className="m-0 text-base text-ink-soft">{reviewSummary(sheets)}</p>}
         <TimesheetTable
           period={period}
           sheets={sheets}
@@ -163,16 +172,13 @@ export function TimesheetsReview() {
           onApprove={onApprove}
           onReject={onReject}
         />
-        <p className="m-0 text-note">
-          Exempt salaried employees don&apos;t log hours. Approvals and rejections are written to the audit log with your name
-          and the time. If hours are wrong after you submit, you fix them with a correction run.
-        </p>
+        <p className="m-0 text-note">Salaried employees don&apos;t log hours. Every approval is written to the audit log.</p>
       </section>
     );
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-12">
+    <div className="flex flex-col gap-8">
       {header}
       {body}
       {rejecting && (

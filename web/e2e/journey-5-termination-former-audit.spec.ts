@@ -33,8 +33,10 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "End Jun's employment" })).toBeVisible();
 
-    await dialog.getByLabel("They are leaving, with 72 hours' notice or more").check();
-    await expect(dialog.getByText(/California final pay is due/)).toBeVisible();
+    await dialog.getByLabel("Quit with at least 72 hours' notice").check();
+    await expect(dialog.getByText("Final paycheck due")).toBeVisible();
+    // The irreversible step says so right next to the button (X1).
+    await expect(dialog.getByText("This can't be undone from here.")).toBeVisible();
     await expect(
       dialog.getByText(/gave at least 72 hours' notice, so California requires final pay on their last day/),
     ).toBeVisible();
@@ -42,11 +44,11 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     await dialog.getByRole("button", { name: "End employment" }).click();
 
     await expect(page.getByText(/Employment ended\. Final pay is due/)).toBeVisible();
-    await page.getByRole("link", { name: "Open the final paycheck run" }).click();
+    await page.getByRole("link", { name: "Open the final paycheck" }).click();
     await expect(page).toHaveURL(/\/payroll\/runs\/[0-9a-f-]+$/);
     runUrl = new URL(page.url()).pathname;
 
-    await expect(page.getByRole("heading", { level: 1, name: /^Payroll for / })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Final paycheck for Jun Okafor" })).toBeVisible();
     await page.getByRole("button", { name: "Submit for approval" }).click();
     await expect(page.getByRole("button", { name: "Submit for approval" })).toHaveCount(0);
     await expect(page.getByText(/submitted by/i).first()).toBeVisible();
@@ -64,6 +66,8 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     await expect(page.getByRole("status").filter({ hasText: "Payroll is paid" })).toBeVisible({ timeout: 45_000 });
 
     await page.goto("/employees");
+    // Former employees are behind the "Former" filter.
+    await page.getByRole("button", { name: /^Former/ }).click();
     const jun = page.getByRole("row", { name: /Jun Okafor/ });
     await expect(jun).toBeVisible();
     await expect(jun.getByText("Former", { exact: true })).toBeVisible();
@@ -74,7 +78,7 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     await signInAs(page, JUN_EMAIL, "/me");
 
     await expect(page).toHaveURL(/\/me\/former$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Your documents." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your documents" })).toBeVisible();
     await expect(page.getByText(/Your time at .* ended/)).toBeVisible();
     await expect(page.getByText(/Your details are read-only now/)).toBeVisible();
 
@@ -122,17 +126,19 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     await signInAs(page, ADMIN_EMAIL, "/admin/history");
 
     // Payroll history tab
-    await expect(page.getByRole("tab", { name: "Payroll history", selected: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Payroll", selected: true })).toBeVisible();
     const table = page.getByRole("table", { name: "Payroll runs, newest pay date first" });
     await expect(table).toBeVisible();
-    for (const header of ["Pay date", "Type", "Status", "Gross pay", "Net pay", "Company cost"]) {
+    // Same columns as the Payroll page (P5).
+    for (const header of ["Payday", "Payroll", "Status", "People", "Take home", "Company cost"]) {
       await expect(table.getByRole("columnheader", { name: header })).toBeVisible();
     }
     const finalRow = table.getByRole("row").filter({ hasText: "Final paycheck" });
     await expect(finalRow).toHaveCount(1);
     await expect(finalRow.getByText("Paid", { exact: true })).toBeVisible();
     await expect(finalRow).toContainText(/\$[\d,]+\.\d{2}/);
-    await expect(finalRow.getByRole("link", { name: /open run/ })).toHaveAttribute("href", runUrl);
+    await expect(finalRow.getByRole("link", { name: /open payroll/ })).toHaveAttribute("href", runUrl);
     await expect(table.getByRole("row").filter({ hasText: "Regular" }).first()).toBeVisible();
     expect(await table.getByRole("row").filter({ hasText: "Paid" }).count()).toBeGreaterThanOrEqual(2);
 
@@ -142,7 +148,10 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     const audit = page.getByRole("table", { name: "Audit log, newest first" });
     await expect(audit).toBeVisible();
     await expect(audit.getByRole("row").nth(1)).toBeVisible();
-    await expect(audit.getByText(/\d{1,2}:\d{2} (AM|PM) PT/).first()).toBeVisible();
+    await expect(audit.getByText(/^\d{1,2}:\d{2} (AM|PM)$/).first()).toBeVisible();
+    // Sign-ins have nothing to compare, so they get no "Show changes" (HA4).
+    const signIn = audit.getByRole("row").filter({ hasText: "signed in." }).first();
+    if ((await signIn.count()) > 0) await expect(signIn.getByRole("button", { name: /^Show changes/ })).toHaveCount(0);
     await expect(audit.getByText("Isabel", { exact: false }).first()).toBeVisible();
     await expect(audit.getByText("Ana", { exact: false }).first()).toBeVisible();
 
@@ -174,7 +183,8 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     await page.setViewportSize(VIEWPORTS.desktop);
     await signInAs(page, PM_EMAIL, "/payroll");
 
-    await expect(page.getByRole("link", { name: "Audit log" }).first()).toBeVisible();
+    // One nav vocabulary for both roles (G12): the audit log lives under History.
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "History" })).toBeVisible();
 
     await page.goto("/admin/history?tab=audit");
     await expect(page).toHaveURL(/\/admin\/history\?tab=audit/);

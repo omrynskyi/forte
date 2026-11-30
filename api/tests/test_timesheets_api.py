@@ -24,6 +24,7 @@ from app.models.enums import (
     RunState,
     TimesheetStatus,
 )
+from app.names import name_from_email
 from app.payroll.state_machine import transition
 from app.payroll.states import RunAction
 from app.routers.timesheets import my_timesheet, reject_timesheet
@@ -173,6 +174,12 @@ def test_no_open_period(client, db, context, as_actor):
     response = client.get("/api/me/timesheet")
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "no_open_period"
+    assert response.json()["detail"]["next_start_date"] is None  # no later period exists yet
+    later = f.make_pay_period(db, company, pay_date=period.pay_date + timedelta(days=14))
+    db.flush()
+    detail = client.get("/api/me/timesheet").json()["detail"]
+    # EHr2: the employee is told when the next period starts.
+    assert detail["next_start_date"] == later.start_date.isoformat()
     as_actor(manager)
     assert client.get("/api/timesheets").json() == []
 
@@ -188,7 +195,9 @@ def test_review_reject_edit_approve_flow(client, db, context, as_actor):
     assert response.json()["status"] == "approved"
     assert response.json()["review_note"] == "Checked"
     assert response.json()["reviewed_at"].replace("+00:00", "Z") == "2026-11-26T18:00:00Z"
-    assert response.json()["reviewed_by_name"] == db.get(User, manager.user_id).email
+    assert response.json()["reviewed_by_name"] == name_from_email(
+        db.get(User, manager.user_id).email
+    )
     assert approved_minutes(db, employee.id, period.id) == 480
     as_actor(member)
     assert put(client, 600).status_code == 409

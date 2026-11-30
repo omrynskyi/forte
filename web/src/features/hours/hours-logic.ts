@@ -183,8 +183,8 @@ export function statusNotice(
     case "approved":
       return {
         tone: "info",
-        title: "Approved",
-        body: `${who}approved these hours. Payroll will use them, and they can't be changed now.`,
+        title: reviewedBy ? `Approved by ${reviewedBy}` : "Approved",
+        body: "Payroll will use these hours, so they can't be changed now.",
         note,
       };
     case "rejected":

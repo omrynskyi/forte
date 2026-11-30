@@ -48,7 +48,7 @@ test("runTypeLabel: corrections name the paycheck they fix", () => {
   const original = run({ id: "orig", pay_date: "2026-10-30" });
   const fix = run({ id: "fix", run_type: "correction", original_run_id: "orig", pay_date: "2026-11-13" });
   assert.equal(runTypeLabel(run({}), []), "Regular");
-  assert.equal(runTypeLabel(run({ run_type: "bonus" }), []), "Off-cycle");
+  assert.equal(runTypeLabel(run({ run_type: "bonus" }), []), "Paid outside the schedule");
   assert.equal(runTypeLabel(fix, [original, fix]), "Correction, Oct 30 paycheck");
   assert.equal(runTypeLabel(fix, [fix]), "Correction");
   assert.equal(runTypeLabel(run({ run_type: "final" }), []), "Final paycheck");
@@ -139,4 +139,6 @@ test("hasDetail", () => {
   assert.equal(hasDetail({ before: null, after: null }), false);
   assert.equal(hasDetail({ before: {}, after: {} }), false);
   assert.equal(hasDetail({ before: null, after: { state: "paid" } }), true);
+  // A sign-in records the same status before and after: nothing to show.
+  assert.equal(hasDetail({ before: { membership_status: "active" }, after: { membership_status: "active" } }), false);
 });

@@ -34,7 +34,7 @@ test.describe.serial("Journey 4: corrections", () => {
     // Nothing has been corrected yet; the empty state points back to the payroll runs.
     await expect(page.getByRole("heading", { level: 1, name: "Corrections" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "No corrections yet" })).toBeVisible();
-    await page.getByRole("link", { name: "Go to payroll runs" }).click();
+    await page.getByRole("link", { name: "Go to payroll" }).click();
     await expect(page).toHaveURL(/\/payroll$/);
 
     // Open the already-paid regular run.
@@ -53,10 +53,12 @@ test.describe.serial("Journey 4: corrections", () => {
     await expect(original).toContainText("Tomas Weber");
     await expect(original).toContainText("Locked. This paycheck stays exactly as it was approved.");
 
-    // Reason is fixed and read-only; the rate comes from pay history.
-    await expect(page.getByLabel("Reason")).toHaveValue("Missed hours");
-    await expect(page.getByLabel("Reason")).toHaveJSProperty("readOnly", true);
+    // Missed hours is the only reason, so it's stated, not a one-option field (C3); the rate comes
+    // from pay history and is read-only.
+    await expect(page.getByRole("heading", { level: 2, name: "Missed hours" })).toBeVisible();
+    await expect(page.getByLabel("Reason")).toHaveCount(0);
     await expect(page.getByLabel("Rate")).toHaveValue("$22.00 an hour");
+    await expect(page.getByLabel("Rate")).toHaveJSProperty("readOnly", true);
 
     // Nothing entered yet: no way to create the correction.
     const create = page.getByRole("button", { name: "Create correction" });
@@ -80,8 +82,7 @@ test.describe.serial("Journey 4: corrections", () => {
     await hours.blur();
     await expect(page.getByText("Enter hours like 6.5 or 6:30.", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Hours owed must be more than zero.")).toHaveCount(0);
-    const preview = page.locator('[aria-live="polite"]').filter({ hasText: "You earned" });
-    await expect(preview).toContainText("What this pays");
+    const preview = page.locator('[aria-live="polite"]').filter({ hasText: "Earned" });
     await expect(preview).toContainText("$143.00");
     await expect(preview).toContainText("Tomas takes home");
     await expect(page.getByText(/73\.5 hours, short by 6\.5/)).toBeVisible();
@@ -93,18 +94,18 @@ test.describe.serial("Journey 4: corrections", () => {
     await expect(page).not.toHaveURL(originalRunUrl);
     correctionRunUrl = page.url();
 
-    const details = page.getByRole("region", { name: "Run details" });
-    await expect(details).toContainText("Correction");
-    await expect(details).toContainText("Off-cycle (no pay period)");
+    // Titled for what it is, not "Payroll for <date>" (C4).
+    await expect(page.getByRole("heading", { level: 1, name: "Correction for Tomas Weber" })).toBeVisible();
+    await expect(page.getByText("Separate payment", { exact: true })).toBeVisible();
     const row = page.getByRole("row").filter({ hasText: "Tomas Weber" });
     await expect(row).toBeVisible();
     await expect(row).toContainText("Correction: 6.5 missed hours");
     await expect(row).toContainText("$143.00");
-    await expect(page.getByText("Check the preview, then submit it for approval.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Before you submit" })).toBeVisible();
 
     // Submit for approval; hours lock and the run waits for an Admin.
     await page.getByRole("button", { name: "Submit for approval" }).click();
-    await expect(page.getByText("Hours are locked. An Admin who didn't submit it reviews and approves it.")).toBeVisible();
+    await expect(page.getByText(/Hours are locked\. An Admin who didn't submit it reviews and approves it/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Submit for approval" })).toHaveCount(0);
     await expect(page.getByText(/submitted by Ana Lindqvist/)).toBeVisible();
 
@@ -121,7 +122,7 @@ test.describe.serial("Journey 4: corrections", () => {
     await signInAs(page, ADMIN, correctionRunUrl);
 
     await expect(page.getByRole("region", { name: "Approve payroll" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Run details" })).toContainText("Correction");
+    await expect(page.getByRole("heading", { level: 1, name: "Correction for Tomas Weber" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Tomas Weber" })).toContainText("$143.00");
 
     // Isabel did not submit this run, so she can approve it.
@@ -129,8 +130,7 @@ test.describe.serial("Journey 4: corrections", () => {
 
     // The live 1 s poll follows the mock payments webhook through Processing to Paid.
     await expect(page.getByRole("status").filter({ hasText: "Payroll is paid" })).toBeVisible({ timeout: 45_000 });
-    await expect(page.getByText("Paid. Mistakes are fixed with a correction run.")).toBeVisible();
-    await expect(page.getByText(/approved by (Isabel Moreno|isabel@larkspur\.example)/)).toBeVisible();
+    await expect(page.getByText(/approved by Isabel\./)).toBeVisible();
 
     // The corrections list shows the finished correction.
     await page.goto("/corrections");
@@ -151,7 +151,7 @@ test.describe.serial("Journey 4: corrections", () => {
     await page.setViewportSize(VIEWPORTS.phone);
     await signInAs(page, TOMAS, "/me/paystubs");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Your pay, explained." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Paystubs" })).toBeVisible();
     const stubs = page.getByRole("list", { name: "Paystubs" }).getByRole("listitem");
 
     // Both stubs: the original with a "Corrected" badge, and the new correction paystub.
@@ -176,7 +176,7 @@ test.describe.serial("Journey 4: corrections", () => {
     await expect(status).toBeVisible();
     await expect(status).toContainText("A correction was opened for this paycheck.");
     await expect(status).toContainText("Missed hours: 6.5 hours");
-    await expect(status).toContainText("Status: Paid");
+    await expect(status).toContainText("additional payment · Paid");
 
     // Follow it to the correction paystub.
     await status.getByRole("link", { name: "See the correction paystub" }).click();
@@ -190,16 +190,19 @@ test.describe.serial("Journey 4: corrections", () => {
     await expect(page.getByText("Correction", { exact: true }).first()).toBeVisible();
     const short = page.getByRole("region", { name: "In short" });
     await expect(short).toContainText("Note from payroll: Correction: 6.5 missed hours");
+    // The employer/employee details sit last, inside the standard paystub (EP3).
+    await page.getByRole("button", { name: "Show the standard paystub" }).click();
     await expect(page.getByText("Type of pay")).toBeVisible();
     const breakdown = page.getByRole("region", { name: "Where it went" });
     await expect(breakdown).toContainText("$143.00");
-    await expect(breakdown).toContainText("Taken out");
+    await expect(breakdown).toContainText("Total taken out");
     await expect(breakdown).toContainText("You take home");
     await expect(page.getByText(/Sent to the account ending \d{4} on /)).toBeVisible();
 
     // It links back to the original paycheck it corrects.
     const back = page.getByRole("region", { name: "Correction status" });
-    await expect(back).toContainText("This paystub corrects an earlier paycheck.");
+    await expect(back).toContainText("Earlier paycheck");
+    await expect(back).toContainText("additional pay");
     await expect(back.getByRole("link", { name: "See the original paystub" })).toHaveAttribute(
       "href",
       new URL(originalDetailUrl).pathname,

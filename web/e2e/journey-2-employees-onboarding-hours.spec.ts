@@ -35,7 +35,7 @@ test.describe("Employees roster, add employee and record (Desktop)", () => {
     await page.setViewportSize(VIEWPORTS.desktop);
     await signInAs(page, ADMIN, "/employees");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Your team" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
 
     // Seeded roster.
     const roster = page.getByRole("table", { name: "Employees" });
@@ -52,17 +52,18 @@ test.describe("Employees roster, add employee and record (Desktop)", () => {
     }
     await expect(roster.getByRole("row", { name: /Devon Park/ })).toContainText("$24.50 an hour");
     await expect(roster.getByRole("row", { name: /Devon Park/ })).toContainText("Ready");
-    await expect(roster.getByRole("row", { name: /Rosa Delgado/ })).toContainText("Invited");
+    await expect(roster.getByRole("row", { name: /Rosa Delgado/ })).toContainText("Needs setup");
     await expect(roster.getByRole("row", { name: /Rosa Delgado/ })).toContainText("Direct deposit");
 
     // Search narrows the list.
-    await page.getByLabel("Search by name").fill("weber");
-    await expect(page.getByRole("status").filter({ hasText: "1 of" })).toBeVisible();
+    await page.getByLabel("Search employees").fill("weber");
+    await expect(page.getByRole("status").filter({ hasText: "1 person shown" })).toBeAttached();
     await expect(roster.getByRole("link", { name: "Tomas Weber" })).toBeVisible();
     await expect(roster.getByRole("link", { name: "Devon Park" })).toHaveCount(0);
-    await page.getByLabel("Search by name").fill("");
+    await page.getByLabel("Search employees").fill("");
 
-    // Add a new fake hourly employee. Validation first.
+    // Add a new fake hourly employee. The form opens from the header (E5). Validation first.
+    await page.getByRole("button", { name: "Add employee" }).click();
     const addSection = page.getByRole("region", { name: "Add an employee" });
     await addSection.getByRole("button", { name: "Send invite" }).click();
     await expect(addSection.getByText("Enter a first name.")).toBeVisible();
@@ -86,7 +87,7 @@ test.describe("Employees roster, add employee and record (Desktop)", () => {
     const newRow = roster.getByRole("row", { name: /Casey Baker/ });
     await expect(newRow).toBeVisible();
     await expect(newRow).toContainText("$21.75 an hour");
-    await expect(newRow).toContainText("Invited");
+    await expect(newRow).toContainText("Needs setup");
 
     // Open an onboarded employee's record.
     await roster.getByRole("link", { name: "Devon Park" }).click();
@@ -94,27 +95,28 @@ test.describe("Employees roster, add employee and record (Desktop)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Devon Park" })).toBeVisible();
     await expect(page.getByText(/\$24\.50 an hour/).first()).toBeVisible();
 
-    const details = page.getByRole("region", { name: "Details" });
-    await expect(details.getByText("devon@larkspur.example")).toBeVisible();
-    await expect(details.getByText("Federal: single. California: single.")).toBeVisible();
+    const personal = page.getByRole("region", { name: "Personal" });
+    const deposit = page.getByRole("region", { name: "Direct deposit" });
+    await expect(personal.getByText("devon@larkspur.example")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Tax withholding" }).getByText("Federal: single. California: single.")).toBeVisible();
 
     // Sensitive fields are masked until the audited reveal.
-    await expect(details.getByText("Ending 0004")).toBeVisible();
-    await expect(details.getByText("Checking ending 3347")).toBeVisible();
-    await expect(details.getByText("900000004")).toHaveCount(0);
-    await expect(details.getByText("000123453347")).toHaveCount(0);
+    await expect(personal.getByText("•••-••-0004")).toBeVisible();
+    await expect(deposit.getByText("Checking ending 3347")).toBeVisible();
+    await expect(page.getByText("900000004")).toHaveCount(0);
+    await expect(page.getByText("000123453347")).toHaveCount(0);
 
-    await details.getByRole("button", { name: "Show the full social security number" }).click();
-    await expect(details.getByText("900000004")).toBeVisible();
-    await expect(details.getByText("This view was logged in the audit trail.").first()).toBeVisible();
-    await details.getByRole("button", { name: "Hide the social security number" }).click();
-    await expect(details.getByText("900000004")).toHaveCount(0);
-    await expect(details.getByText("Ending 0004")).toBeVisible();
+    await personal.getByRole("button", { name: "Show the full social security number" }).click();
+    await expect(personal.getByText("900000004")).toBeVisible();
+    await expect(personal.getByText("This view was logged.").first()).toBeVisible();
+    await personal.getByRole("button", { name: "Hide the social security number" }).click();
+    await expect(page.getByText("900000004")).toHaveCount(0);
+    await expect(personal.getByText("•••-••-0004")).toBeVisible();
 
-    await details.getByRole("button", { name: "Show the full bank account number" }).click();
-    await expect(details.getByText("000123453347")).toBeVisible();
-    await details.getByRole("button", { name: "Hide the bank account number" }).click();
-    await expect(details.getByText("000123453347")).toHaveCount(0);
+    await deposit.getByRole("button", { name: "Show the full bank account number" }).click();
+    await expect(deposit.getByText("000123453347")).toBeVisible();
+    await deposit.getByRole("button", { name: "Hide the bank account number" }).click();
+    await expect(page.getByText("000123453347")).toHaveCount(0);
 
     // Pay history shows the seeded pay rate.
     const payHistory = page.getByRole("table", { name: "Pay history, newest first" });
@@ -135,7 +137,7 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
     // An unfinished employee is sent into onboarding step 1.
     await expect(page).toHaveURL(/\/me\/onboarding\/address$/);
     await expect(page.getByRole("heading", { level: 1, name: "Hi Rosa. Let's get you set up." })).toBeVisible();
-    await expect(page.getByText("Step 1 of 3")).toBeVisible();
+    await expect(page.getByText("Step 1 of 3")).toBeAttached();
 
     // Step 1: empty submit shows inline validation.
     await activate(page, page.getByRole("button", { name: "Continue" }));
@@ -155,7 +157,7 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
 
     // Step 2: taxes.
     await expect(page).toHaveURL(/\/me\/onboarding\/taxes$/);
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expect(page.getByText("Step 2 of 3")).toBeAttached();
     await expect(page.getByRole("heading", { level: 1, name: "How much tax to take out." })).toBeVisible();
     await page.getByRole("radio", { name: "Single or married filing separately" }).check();
     await page.getByLabel("Allowances").fill("1");
@@ -163,7 +165,7 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
 
     // Step 3: a failing account first, then a valid one.
     await expect(page).toHaveURL(/\/me\/onboarding\/deposit$/);
-    await expect(page.getByText("Step 3 of 3")).toBeVisible();
+    await expect(page.getByText("Step 3 of 3")).toBeAttached();
     await expect(page.getByRole("heading", { level: 1, name: "Where should we send your pay?" })).toBeVisible();
 
     await activate(page, page.getByRole("button", { name: "Finish setup" }));
@@ -187,11 +189,11 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
 
     // Account page shows masked summaries.
     await page.goto("/me/account");
-    await expect(page.getByRole("heading", { level: 1, name: "Direct deposit" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
     await expect(page.getByText("Checking ending 3456")).toBeVisible();
     await expect(page.getByText("•••-••-3456")).toBeVisible();
     await expect(page.getByText("742 Evergreen Terrace, San Jose, CA 95112")).toBeVisible();
-    await expect(page.getByText(/Single or married filing separately · 1 CA allowance/)).toBeVisible();
+    await expect(page.getByText("Single, 1 California allowance")).toBeVisible();
     await expect(page.getByText("900-12-3456")).toHaveCount(0);
 
     // Edit bank details: switch to a savings account.
@@ -211,14 +213,15 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
     await page.getByLabel("Allowances").fill("2");
     await activate(page, page.getByRole("button", { name: "Save", exact: true }));
     await expect(page.getByText("Tax withholding saved.")).toBeVisible();
-    await expect(page.getByText(/2 CA allowances/)).toBeVisible();
+    await expect(page.getByText(/2 California allowances/)).toBeVisible();
   });
 
   test("Phone: Rosa logs hours on three days and they persist after reload", async ({ page }) => {
     await page.setViewportSize(VIEWPORTS.phone);
     await signInAs(page, ROSA, "/me/hours");
 
-    const total = page.getByRole("heading", { level: 1 });
+    await expect(page.getByRole("heading", { level: 1, name: "Hours" })).toBeVisible();
+    const total = page.getByText(/^[\d.]+ hours$/);
     await expect(total).toHaveText("0.0 hours");
 
     const days = page.getByRole("region", { name: "Hours by day" }).getByRole("textbox");
@@ -242,7 +245,7 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
     await expect(reloaded.nth(0)).toHaveValue("8.0");
     await expect(reloaded.nth(1)).toHaveValue("7.5");
     await expect(reloaded.nth(2)).toHaveValue("6.5");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("22.0 hours");
+    await expect(page.getByText(/^[\d.]+ hours$/)).toHaveText("22.0 hours");
   });
 
   test("Desktop: PM sends Tomas's hours back with a note, then approves Rosa's", async ({ page }) => {
@@ -262,17 +265,17 @@ test.describe.serial("Rosa onboarding, logging hours, and PM timesheet review", 
     await expect(rosa).toContainText("Needs approval");
     await expect(rosa).toContainText("22.0");
 
-    // Reject Tomas: an empty note is refused inline.
-    await page.getByRole("button", { name: "Reject Tomas's hours" }).click();
-    const dialog = page.getByRole("dialog", { name: "Reject Tomas's hours?" });
+    // Send Tomas's hours back: an empty note is refused inline.
+    await page.getByRole("button", { name: "Send back Tomas's hours" }).click();
+    const dialog = page.getByRole("dialog", { name: "Send Tomas's hours back?" });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Reject hours" }).click();
+    await dialog.getByRole("button", { name: "Send back", exact: true }).click();
     await expect(dialog.getByText("Tell them what to fix. They'll see this note.")).toBeVisible();
     await expect(dialog).toBeVisible();
     await expect(tomas).toContainText("Needs approval");
 
     await dialog.getByLabel("What needs fixing?").fill("Please double-check Tuesday shift");
-    await dialog.getByRole("button", { name: "Reject hours" }).click();
+    await dialog.getByRole("button", { name: "Send back", exact: true }).click();
     await expect(dialog).toBeHidden();
 
     await expect(tomas).toContainText("Sent back");

@@ -41,8 +41,8 @@ export function RejectDialog({
   return (
     <ConfirmDialog
       open
-      title={`Reject ${name}'s hours?`}
-      confirmLabel={busy ? "Rejecting…" : "Reject hours"}
+      title={`Send ${name}'s hours back?`}
+      confirmLabel={busy ? "Sending back…" : "Send back"}
       busy={busy}
       onConfirm={confirm}
       onCancel={onCancel}
@@ -51,7 +51,7 @@ export function RejectDialog({
         <p className="m-0">
           {name} will see your note and can fix their hours. You can approve them again once they have.
         </p>
-        <label htmlFor={id} className="text-base font-semibold text-ink">
+        <label htmlFor={id} className="mt-2 text-[13px] font-medium text-ink">
           What needs fixing?
         </label>
         <textarea
@@ -66,12 +66,12 @@ export function RejectDialog({
           onChange={(e) => setNote(e.target.value)}
           placeholder="For example: Thursday looks 2 hours short. Check the delivery schedule."
           className={cx(
-            "box-border block w-full resize-y rounded-sm border bg-card px-4 py-3 text-base text-ink placeholder:text-ink-muted",
-            problem ? "border-2 border-alert" : "border-line",
+            "box-border block w-full resize-y rounded-sm border bg-card px-3.5 py-3 text-base text-ink placeholder:text-ink-muted hover:border-ink-soft focus-visible:border-ink",
+            problem ? "border-alert shadow-[inset_0_0_0_1px_var(--alert)]" : "border-mark",
           )}
         />
         {problem ? (
-          <p id={`${id}-error`} className="m-0 text-sm font-semibold text-alert">
+          <p id={`${id}-error`} className="m-0 text-[13px] font-medium text-alert">
             {problem}
           </p>
         ) : (
@@ -80,7 +80,7 @@ export function RejectDialog({
           </p>
         )}
         {error != null && (
-          <p role="alert" className="m-0 text-sm font-semibold text-alert">
+          <p role="alert" className="m-0 text-[13px] font-medium text-alert">
             {apiErrorMessage(error)}
           </p>
         )}

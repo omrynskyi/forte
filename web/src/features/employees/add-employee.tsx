@@ -21,7 +21,7 @@ function emptyForm(): EmployeeForm {
   return { firstName: "", lastName: "", email: "", jobTitle: "", hireDate: todayIso(), payType: "hourly", amount: "" };
 }
 
-export function AddEmployee() {
+export function AddEmployee({ id }: { id?: string }) {
   const queryClient = useQueryClient();
   const create = $api.useMutation("post", "/api/employees");
   const [form, setForm] = useState<EmployeeForm>(emptyForm);
@@ -57,19 +57,19 @@ export function AddEmployee() {
   const hourly = form.payType === "hourly";
 
   return (
-    <section className="flex flex-col gap-6 rounded-lg bg-paper-alt p-8" aria-labelledby="add-employee-heading">
-      <div className="flex flex-col gap-2">
-        <h2 id="add-employee-heading" className="text-heading m-0">
+    <section id={id} className="flex flex-col gap-6 rounded-lg border border-line bg-card p-6 md:p-7" aria-labelledby="add-employee-heading">
+      <div className="flex flex-col gap-1">
+        <h2 id="add-employee-heading" className="text-subtitle m-0">
           Add an employee
         </h2>
-        <p className="m-0 text-ink-soft">
+        <p className="m-0 text-sm text-ink-soft">
           They get an email to finish onboarding. They enter their own address, taxes and bank details.
         </p>
       </div>
 
       {invited && (
         <Banner tone="info" title={`Invite sent to ${invited}`}>
-          They show up in your team list now. Payroll is blocked until they finish onboarding.
+          They&apos;re in the list below now. They&apos;re left out of payroll until they finish onboarding.
         </Banner>
       )}
       {create.error && (
@@ -79,7 +79,7 @@ export function AddEmployee() {
       )}
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-6">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-4 gap-y-5">
           <TextField
             label="First name"
             value={form.firstName}
@@ -134,7 +134,7 @@ export function AddEmployee() {
             hint="This is also when the pay rate takes effect."
           />
         </div>
-        <div className="flex">
+        <div className="flex border-t border-line pt-5">
           <Button type="submit" variant="primary" disabled={create.isPending}>
             {create.isPending ? "Sending invite…" : "Send invite"}
           </Button>

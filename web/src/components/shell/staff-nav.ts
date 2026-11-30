@@ -8,22 +8,27 @@ export type StaffRole = "admin" | "payroll_manager";
 
 export type NavItem = { label: string; href: string };
 
+/**
+ * One vocabulary and one order for both roles (G12), filtered by role. Each role's home comes first:
+ * the Admin's is /admin, the Payroll Manager's is /payroll.
+ */
 export const ADMIN_NAV: readonly NavItem[] = [
   { label: "Home", href: "/admin" },
   { label: "Payroll", href: "/payroll" },
   { label: "Timesheets", href: "/timesheets" },
   { label: "Employees", href: "/employees" },
-  { label: "Team and roles", href: "/admin/team" },
-  { label: "History and audit", href: "/admin/history" },
+  { label: "Corrections", href: "/corrections" },
+  { label: "Team", href: "/admin/team" },
+  { label: "History", href: "/admin/history" },
   { label: "Company setup", href: "/admin/setup" },
 ];
 
 export const MANAGER_NAV: readonly NavItem[] = [
-  { label: "Employees", href: "/employees" },
+  { label: "Payroll", href: "/payroll" },
   { label: "Timesheets", href: "/timesheets" },
-  { label: "Payroll runs", href: "/payroll" },
+  { label: "Employees", href: "/employees" },
   { label: "Corrections", href: "/corrections" },
-  { label: "Audit log", href: "/admin/history?tab=audit" },
+  { label: "History", href: "/admin/history" },
 ];
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
@@ -41,12 +46,12 @@ function isPrefix(pathname: string, href: string): boolean {
 
 /**
  * The one nav item that matches `pathname`: the longest matching href wins, so `/admin/team`
- * lights "Team and roles" and not "Home" (`/admin`), while `/payroll/runs/x` lights Payroll.
+ * lights "Team" and not "Home" (`/admin`), while `/payroll/runs/x` lights Payroll.
  */
 export function activeHref(items: readonly NavItem[], pathname: string): string | null {
   let best: string | null = null;
   for (const { href } of items) {
-    const path = href.split("?")[0]; // a link may carry a query (the PM "Audit log" link)
+    const path = href.split("?")[0]; // a link may carry a query string
     if (isPrefix(pathname, path) && (best === null || path.length > best.split("?")[0].length)) best = href;
   }
   return best;

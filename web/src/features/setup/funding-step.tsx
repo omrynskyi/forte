@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Banner, Button, Select, StatusPill, TextField } from "@/components/ui";
+import { Banner, Button, Select, Tag, TextField } from "@/components/ui";
 import { $api, apiErrorCode, apiErrorMessage, type Schemas } from "@/lib/api/client";
 
 import {
@@ -75,14 +75,14 @@ export function FundingStep({
     >
       {account && !replacing ? (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-4 rounded-md border border-line bg-card p-4">
+          <div className="flex flex-wrap items-center gap-4 rounded-md bg-paper-alt p-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-bold">
+              <span className="font-medium">
                 {account.account_type === "savings" ? "Savings" : "Checking"} account ending {account.account_last4}
               </span>
               <span className="text-[13px] leading-[18px] text-ink-muted">Routing number {account.routing_number}</span>
             </div>
-            <StatusPill current>Verified</StatusPill>
+            <Tag>Verified</Tag>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <Button variant="primary" onClick={onContinue}>

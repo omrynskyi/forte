@@ -38,7 +38,8 @@ export function InviteStep({
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   const errors = visibleErrors(validateInviteForm(form), new Set(touched ? ["email" as const] : []), submitted);
-  const others = (members ?? []).filter((m) => m.status !== "removed");
+  // Only the people who can sign in to the staff side; employees aren't part of this step (S3).
+  const others = (members ?? []).filter((m) => m.status !== "removed" && m.status !== "former" && m.role !== "employee");
   const roleHint = INVITE_ROLES.find((r) => r.value === form.role)?.hint;
 
   const submit = (event: React.FormEvent) => {
@@ -65,7 +66,7 @@ export function InviteStep({
     <StepCard
       step="invite"
       title="Invite a Payroll Manager"
-      lead="Payroll Managers prepare payroll and you approve it. They get an email to sign in. You can add more people later."
+      lead="Payroll Managers prepare payroll and you approve it. They get an email to sign in."
     >
       {sentTo && (
         <Banner tone="info" title={`Invite sent to ${sentTo}`}>
@@ -81,9 +82,9 @@ export function InviteStep({
       {others.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="People on your team">
           {others.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-sm border border-line bg-card px-4 py-3">
-              <span className="font-bold text-ink">{m.display_name ?? m.email}</span>
-              <span className="text-[13px] leading-[18px] text-ink-muted">
+            <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-3 last:border-b-0">
+              <span className="font-medium text-ink">{m.display_name ?? m.email}</span>
+              <span className="text-note">
                 {roleLabel(m.role)} · {m.status === "invited" ? "Invited" : "Active"}
               </span>
             </li>
@@ -92,7 +93,7 @@ export function InviteStep({
       )}
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-6">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-4 gap-y-5">
           <TextField
             label="Email"
             type="email"
@@ -113,12 +114,15 @@ export function InviteStep({
             hint={roleHint}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" variant={invited ? "secondary" : "primary"} disabled={invite.isPending}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="sm" disabled={invite.isPending}>
             {invite.isPending ? "Sending invite…" : "Send invite"}
           </Button>
-          <Button variant={invited ? "primary" : "quiet"} onClick={onFinish} disabled={invite.isPending}>
-            {invited ? "Finish setup" : "Skip for now"}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <span className="text-note">{invited ? "You can invite more people later on the Team page." : "You can skip this and invite someone later."}</span>
+          <Button variant="primary" onClick={onFinish} disabled={invite.isPending}>
+            {invited ? "Finish setup" : "Skip and finish"}
           </Button>
         </div>
       </form>

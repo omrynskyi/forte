@@ -80,7 +80,7 @@ test("finalPayDue follows CA Labor Code 201-202 (D18)", () => {
 });
 
 test("separationLabel", () => {
-  assert.equal(separationLabel("involuntary"), "We are letting them go");
+  assert.equal(separationLabel("involuntary"), "Laid off or let go");
   assert.equal(separationLabel(null), null);
 });
 

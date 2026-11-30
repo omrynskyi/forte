@@ -119,12 +119,12 @@ function FormShell({
   );
   return (
     <form ref={formRef} noValidate onSubmit={submitAndFocusError} className={cx("flex min-w-0 flex-col", wizard && "flex-1")}>
-      <div className={cx("flex flex-col gap-5", wizard && "flex-1 px-6 pb-6")}>
+      <div className={cx("flex flex-col gap-5", wizard && "flex-1 px-5 pb-6")}>
         {banner}
         {children}
       </div>
       {wizard ? (
-        <div className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-paper px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-card px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {buttons}
         </div>
       ) : (
@@ -155,9 +155,9 @@ function Checkbox({
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className="mt-0.5 size-5 shrink-0 accent-ink"
+          className="mt-0.5 size-[18px] shrink-0 accent-[var(--ink)]"
         />
-        <span className="font-semibold text-ink">{label}</span>
+        <span className="text-[15px] font-medium text-ink">{label}</span>
       </label>
       {hint && (
         <p id={`${id}-hint`} className="text-note m-0 ml-8">
@@ -171,7 +171,7 @@ function Checkbox({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-5 border-t border-line pt-5">
-      <h2 className="text-heading m-0">{title}</h2>
+      <h2 className="text-subtitle m-0">{title}</h2>
       {children}
     </section>
   );
@@ -271,7 +271,7 @@ export function PersonalInfoForm({ profile, onSaved, ...shell }: FormProps & { p
               : "We encrypt it. Only your Admin and the Payroll Managers who run payroll can see it, and every view is logged."
           }
         />
-        <Button variant="quiet" className="-ml-6 self-start" onClick={() => setShowSsn((s) => !s)}>
+        <Button variant="quiet" className="-ml-2 self-start" onClick={() => setShowSsn((s) => !s)}>
           {showSsn ? "Hide SSN" : "Show SSN"}
         </Button>
       </div>

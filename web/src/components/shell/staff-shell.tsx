@@ -1,7 +1,9 @@
 "use client";
 /**
- * Desktop frame around every Admin / Payroll Manager page (C-01). Left rail >= 768 px, top bar
- * below. Also the auth guard for the (staff) route group: see staffGuard().
+ * Frame around every Admin / Payroll Manager page (C-01, v2 canvas "Top bar"): wordmark, one row of
+ * nav, and an account menu (name, role, Sign out) on the right. On a phone the nav becomes its own
+ * scrolling row under the wordmark, so the page title is near the top (G14). One content column for
+ * every staff page (G13). Also the auth guard for the (staff) route group: see staffGuard().
  */
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -12,7 +14,7 @@ import type { ReactNode } from "react";
 import { $api, apiErrorCode } from "@/lib/api/client";
 import { homePathFor, useMe, type Me } from "@/lib/session";
 
-import { Button, cx, ErrorState, LoadingState } from "@/components/ui";
+import { Avatar, cx, ErrorState, LoadingState } from "@/components/ui";
 
 import { activeHref, navFor, ROLE_LABEL, staffGuard, type StaffRole } from "./staff-nav";
 
@@ -73,51 +75,76 @@ function Frame({ me, role, children }: { me: Me; role: StaffRole; children: Reac
     );
   }
 
+  const name = me.display_name ?? me.email;
+
   return (
-    <div className="min-h-dvh bg-paper text-ink md:flex">
-      <aside
-        className={cx(
-          "flex flex-col gap-3 border-b border-line bg-paper-alt px-4 py-3",
-          "md:sticky md:top-0 md:h-dvh md:w-62 md:shrink-0 md:gap-8 md:self-start md:overflow-y-auto md:border-b-0 md:border-r md:px-6 md:py-8",
-        )}
-      >
-        <div className="flex items-baseline justify-between gap-3 md:flex-col md:items-start md:gap-1">
-          <span className="font-display text-[28px] font-medium leading-9 tracking-[-0.02em] md:text-[32px]">Forté</span>
-          <span className="truncate text-[13px] leading-[18px] text-ink-muted">{me.company?.legal_name}</span>
-        </div>
+    <div className="min-h-dvh bg-paper text-ink">
+      <header className="sticky top-0 z-20 border-b border-line bg-card">
+        <div className="mx-auto flex max-w-[1264px] flex-wrap items-center gap-x-10 px-4 md:flex-nowrap md:px-8">
+          <Link href={items[0].href} className="wordmark flex min-h-14 items-center text-2xl md:min-h-16">
+            Forté
+          </Link>
 
-        <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto px-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
-          {items.map((item) => {
-            const on = item.href === active;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={on ? "page" : undefined}
-                className={cx(
-                  "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-4 text-base hover:bg-track",
-                  on ? "bg-track font-bold text-ink" : "text-ink-soft",
-                )}
+          {/* Phones: the nav is its own row and scrolls sideways; the fade says there is more. */}
+          <nav
+            aria-label="Main"
+            className="order-last -mx-4 w-[calc(100%+2rem)] min-w-0 overflow-x-auto max-md:[mask-image:linear-gradient(to_right,black_80%,transparent)] md:order-none md:mx-0 md:w-auto md:flex-1"
+          >
+            <ul className="m-0 flex list-none gap-6 p-0 px-4 pr-12 md:gap-7 md:px-0 md:pr-0">
+              {items.map((item) => {
+                const on = item.href === active;
+                return (
+                  <li key={item.href} className="flex">
+                    <Link
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={cx(
+                        "inline-flex min-h-12 items-center whitespace-nowrap text-[15px] font-medium md:min-h-16",
+                        on ? "text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "text-ink-muted hover:text-ink",
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* Re-keyed per page so the menu closes after navigating. */}
+          <details key={pathname} className="group relative ml-auto">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-sm [&::-webkit-details-marker]:hidden">
+              <span className="hidden flex-col items-end leading-tight lg:flex">
+                <span className="text-sm font-medium">{name}</span>
+                <span className="text-note">
+                  {ROLE_LABEL[role]}, {me.company?.legal_name}
+                </span>
+              </span>
+              <Avatar name={name} />
+              <span className="sr-only">Account menu</span>
+            </summary>
+            <div className="absolute right-0 z-30 mt-2 flex w-64 flex-col gap-3 rounded-md border border-line bg-card p-4">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium break-words">{name}</span>
+                <span className="text-note">
+                  {ROLE_LABEL[role]}, {me.company?.legal_name}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={logout.isPending}
+                className="self-start text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink disabled:text-ink-muted"
               >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] leading-[18px] text-ink-muted md:mt-auto md:flex-col md:items-start md:justify-start md:gap-1">
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-ink">{me.display_name ?? me.email}</span>
-            <span>{ROLE_LABEL[role]}</span>
-          </div>
-          <Button size="sm" onClick={signOut} disabled={logout.isPending} className="md:mt-2">
-            Sign out
-          </Button>
-          <span className="w-full md:w-auto">Sandbox. No real money moves.</span>
+                {logout.isPending ? "Signing out…" : "Sign out"}
+              </button>
+              <p className="text-note m-0 border-t border-line pt-3">Sandbox. No real money moves.</p>
+            </div>
+          </details>
         </div>
-      </aside>
+      </header>
 
-      <main className="min-w-0 flex-1 px-4 py-8 md:px-16 md:py-12">{children}</main>
+      <main className="mx-auto min-w-0 max-w-[1264px] px-4 pt-8 pb-24 md:px-8 md:pt-10">{children}</main>
     </div>
   );
 }

@@ -26,6 +26,7 @@ from app.db import get_db
 from app.errors import Conflict, Forbidden, NotFound
 from app.models import Company, Employee, Membership, User
 from app.models.enums import MagicLinkPurpose, MembershipStatus, Role
+from app.names import name_from_email
 from app.schemas.members import InviteIn, MemberOut, RoleChangeIn
 
 
@@ -189,7 +190,7 @@ def _ensure_admin_remains(db: Session, member: Membership, actor: Actor) -> None
 
 
 def _member_out(db: Session, member: Membership, user: User, actor: Actor) -> MemberOut:
-    name = None
+    name = name_from_email(user.email)
     if member.employee_id:
         employee = get_scoped(db, Employee, member.employee_id, actor)
         name = f"{employee.first_name} {employee.last_name}"

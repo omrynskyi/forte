@@ -221,6 +221,8 @@ describe("step progress", () => {
     assert.equal(stepStatus(setup, "company", "funding"), "done");
     assert.equal(stepStatus(setup, "funding", "funding"), "current");
     assert.equal(stepStatus(setup, "schedule", "funding"), "todo");
+    // An open step that is already done still says Done.
+    assert.equal(stepStatus(setup, "company", "company"), "done");
   });
   test("nextStep", () => {
     assert.equal(nextStep("company"), "funding");

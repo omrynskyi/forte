@@ -1,9 +1,10 @@
 /**
- * RunStateTracker (W-01): Draft -> Submitted -> Approved -> Paid as pills (D7). `processing` shows
- * under Approved (the money is in flight); `failed` and `cancelled` add a labeled pill after the
- * steps. Pass the API's run state string; labels here are display only.
+ * RunStateTracker (W-01, v2 canvas): Draft -> Submitted -> Approved -> Paid as dots on a line, never
+ * pills, so a status can't be mistaken for a button. Finished steps are filled, the current one is
+ * ringed. `processing` sits on Approved with "Sending payment"; `failed` and `cancelled` replace
+ * the last step with an alert step. Pass the API's run state string; labels here are display only.
  */
-import { StatusPill } from "./index";
+import { cx } from "./cx";
 
 export type RunState = "draft" | "submitted" | "approved" | "processing" | "paid" | "failed" | "cancelled";
 
@@ -15,31 +16,38 @@ const LABEL: Record<(typeof STEPS)[number], string> = {
   paid: "Paid",
 };
 
-/** Index of the current step, or -1 for failed/cancelled (the labeled pill is current instead). */
+/** Index of the current step, or -1 for failed/cancelled (the alert step is current instead). */
 export function currentStep(state: RunState): number {
   if (state === "processing") return STEPS.indexOf("approved");
   return STEPS.indexOf(state as (typeof STEPS)[number]);
 }
 
-export function RunStateTracker({ state }: { state: RunState }) {
-  const cur = currentStep(state);
+export function RunStateTracker({ state, className }: { state: RunState; className?: string }) {
   const terminal = state === "failed" || state === "cancelled";
+  // Failed happens after approval; cancelled can happen from draft or submitted, shown after Submitted.
+  const cur = terminal ? (state === "failed" ? STEPS.indexOf("paid") : STEPS.indexOf("approved")) : currentStep(state);
+  const steps = terminal ? STEPS.slice(0, cur) : STEPS;
   return (
-    <ol aria-label="Run progress" className="m-0 flex list-none flex-wrap items-start gap-2 p-0">
-      {STEPS.map((s, i) => (
-        <li key={s} className="flex flex-col items-start gap-1">
-          <StatusPill current={i === cur}>{LABEL[s]}</StatusPill>
-          {s === "approved" && state === "processing" && <span className="text-note">Processing payment</span>}
-        </li>
-      ))}
+    <ol aria-label="Run progress" className={cx("track max-w-[640px]", className)}>
+      {steps.map((s, i) => {
+        const done = state === "paid" || i < cur;
+        const now = !terminal && i === cur && state !== "paid";
+        // A paid run is finished: every dot is filled, and Paid is still the step it's on.
+        const current = now || (state === "paid" && s === "paid");
+        return (
+          <li key={s} className={done ? "is-done" : now ? "is-now" : undefined} aria-current={current ? "step" : undefined}>
+            <span className="dot" />
+            <span>
+              {LABEL[s]}
+              {s === "approved" && state === "processing" && <span className="text-note block font-normal">Sending payment</span>}
+            </span>
+          </li>
+        );
+      })}
       {terminal && (
-        <li>
-          <span
-            aria-current="step"
-            className="inline-flex h-8 items-center whitespace-nowrap rounded-full border-2 border-alert px-4 text-sm font-semibold text-alert"
-          >
-            {state === "failed" ? "Payment failed" : "Cancelled"}
-          </span>
+        <li className="is-alert" aria-current="step">
+          <span className="dot" />
+          {state === "failed" ? "Payment failed" : "Cancelled"}
         </li>
       )}
     </ol>

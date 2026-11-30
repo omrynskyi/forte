@@ -98,7 +98,7 @@ def test_manager_to_admin_flow(client, db, as_actor, setup):
     approved = client.post(f"/api/runs/{run_id}/approve", json={})
     assert approved.status_code == 200
     assert approved.json()["state"] == "processing"  # A-05: approve sends the payout (D8)
-    assert approved.json()["approved_by_name"] == "admin@larkspur.example"
+    assert approved.json()["approved_by_name"] == "Admin"
     assert approved.json()["allowed_actions"] == []
     audits = db.scalars(select(AuditLog).where(AuditLog.entity_id == run_id)).all()
     assert {a.action for a in audits} >= {"run.recalculated", "run.transitioned"}

@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { Banner, Button, Card, EmptyState, ErrorState, LoadingState, borderFor } from "@/components/ui";
+import { Banner, Button, Card, EmptyState, ErrorState, LINK, LoadingState, borderFor } from "@/components/ui";
 import { $api, apiErrorCode, apiErrorMessage } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
 import { formatHours } from "@/lib/money";
@@ -30,14 +30,15 @@ type Sheet = Schemas["TimesheetOut"];
 
 const TIMESHEET_PATH = "/api/me/timesheet";
 
+/** One status line ("Approved by Ana") with the manager's note under it, muted (EHr1). */
 function Notice({ notice }: { notice: StatusNotice }) {
   return (
     <Banner tone={notice.tone} title={notice.title}>
       <p className="m-0">{notice.body}</p>
       {notice.note && (
-        <blockquote className="mt-3 mb-0 border-l-2 border-ink pl-3 text-ink">
+        <p className="m-0 mt-1.5 text-ink-soft">
           <span className="sr-only">Note from your manager: </span>“{notice.note}”
-        </blockquote>
+        </p>
       )}
     </Banner>
   );
@@ -45,15 +46,18 @@ function Notice({ notice }: { notice: StatusNotice }) {
 
 function Header({ minutes, range, editable }: { minutes: number; range: string | null; editable: boolean }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="eyebrow">{range ? `This period, ${range}` : "This pay period"}</p>
-      <h1
-        className="font-display m-0 text-[40px] leading-[44px] font-semibold tracking-[-0.01em] tabular-nums"
-        aria-live="polite"
-      >
-        {formatHours(minutes)} hours
-      </h1>
-      {editable && <p className="text-note m-0">Enter the hours you worked each day. Type 7.5 or 7:30.</p>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <p className="text-note m-0">{range ?? "This pay period"}</p>
+        <h1 className="text-title m-0 text-[28px]">Hours</h1>
+      </div>
+      <div className="flex flex-col gap-1 rounded-lg border border-line bg-card p-5">
+        <span className="text-note">So far this pay period</span>
+        <span className="text-figure" aria-live="polite">
+          {formatHours(minutes)} hours
+        </span>
+        {editable && <span className="text-sm text-ink-soft">Enter the hours you worked each day. Type 7.5 or 7:30.</span>}
+      </div>
     </div>
   );
 }
@@ -79,7 +83,7 @@ function DayRow({
   const errorId = `${id}-error`;
   const label = formatDayLabel(iso);
   return (
-    <div className={`flex flex-col gap-1 border-b border-line py-2 ${first ? "border-t-2 border-t-ink" : ""}`}>
+    <div className={`flex flex-col gap-1 border-b border-line px-4 py-2 last:border-b-0 ${first ? "" : ""}`}>
       <div className="flex min-h-12 items-center justify-between gap-4">
         {readOnly ? (
           <>
@@ -87,7 +91,7 @@ function DayRow({
               {label}
               {isToday && <span className="text-note ml-2">Today</span>}
             </span>
-            <span className="num font-bold">{value === "" ? "-" : value}</span>
+            <span className="num font-medium">{value === "" ? "–" : value}</span>
           </>
         ) : (
           <>
@@ -105,7 +109,7 @@ function DayRow({
               onChange={(e) => onChange(e.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className={`num box-border h-12 w-28 shrink-0 rounded-sm border bg-card px-4 text-right text-base text-ink placeholder:text-ink-muted ${borderFor(
+              className={`num box-border h-12 w-28 shrink-0 rounded-sm border bg-card px-3.5 text-right text-base text-ink placeholder:text-ink-muted hover:border-ink-soft focus-visible:border-ink ${borderFor(
                 error,
               )}`}
             />
@@ -113,7 +117,7 @@ function DayRow({
         )}
       </div>
       {error && (
-        <p id={errorId} className="m-0 text-sm font-semibold text-alert">
+        <p id={errorId} className="m-0 text-[13px] font-medium text-alert">
           {label}: {error}
         </p>
       )}
@@ -189,7 +193,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
   const saveError: unknown = save.error;
 
   return (
-    <div className="flex flex-col gap-6 px-6 pt-8 pb-6">
+    <div className="flex flex-col gap-6 px-5 pt-6 pb-7">
       <Header minutes={minutes} range={formatPeriodRange(start_date, end_date)} editable={editable} />
 
       {notice && <Notice notice={notice} />}
@@ -205,7 +209,7 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
             submit();
           }}
         >
-          <section aria-label="Hours by day" className="flex flex-col">
+          <section aria-label="Hours by day" className="flex flex-col overflow-hidden rounded-lg border border-line bg-card">
             {days.map((iso, i) => (
               <DayRow
                 key={iso}
@@ -225,18 +229,18 @@ function HoursForm({ sheet }: { sheet: Sheet }) {
           )}
 
           {editable && (
-            <div className="flex flex-col items-start gap-3">
-              <Button type="submit" variant="primary" disabled={!canSave}>
+            <div className="flex flex-col items-stretch gap-3">
+              <Button type="submit" variant="primary" block disabled={!canSave}>
                 {save.isPending ? "Saving…" : rejected ? "Save and send again" : "Save hours"}
               </Button>
               {!dirty && !rejected && !justSaved && <p className="text-note m-0">Change a day to save.</p>}
               {justSaved && (
-                <p role="status" className="m-0 font-semibold text-ink">
+                <p role="status" className="m-0 font-medium text-ink">
                   Saved. Your manager will review these hours.
                 </p>
               )}
               {message && (
-                <p role="alert" className="m-0 text-sm font-semibold text-alert">
+                <p role="alert" className="m-0 text-sm font-medium text-alert">
                   {message}
                 </p>
               )}
@@ -258,7 +262,7 @@ function LockedNoSheet() {
   const home = $api.useQuery("get", "/api/me/home", {}, { staleTime: 30_000 });
   const minutes = home.data?.minutes_this_period;
   return (
-    <div className="flex flex-col gap-6 px-6 pt-8 pb-6">
+    <div className="flex flex-col gap-6 px-5 pt-6 pb-7">
       <Header minutes={minutes ?? 0} range={null} editable={false} />
       <Notice notice={statusNotice("locked", false, null, null)!} />
     </div>
@@ -267,17 +271,14 @@ function LockedNoSheet() {
 
 function SalariedNote() {
   return (
-    <div className="flex flex-col gap-6 px-6 pt-8 pb-6">
-      <div className="flex flex-col gap-2">
-        <p className="eyebrow">Hours</p>
-        <h1 className="text-title m-0">No hours to log</h1>
-      </div>
+    <div className="flex flex-col gap-6 px-5 pt-6 pb-7">
+      <h1 className="text-title m-0 text-[28px]">No hours to log</h1>
       <Card>
-        <p className="m-0">
+        <p className="m-0 text-[15px] text-ink-soft">
           You&apos;re paid a salary, so your pay is the same each pay period. There&apos;s nothing to enter here.
         </p>
       </Card>
-      <Link href="/me/paystubs" className="inline-flex min-h-11 items-center self-start font-bold underline underline-offset-3">
+      <Link href="/me/paystubs" className={`${LINK} inline-flex min-h-11 items-center self-start`}>
         See your paystubs
       </Link>
     </div>
@@ -293,10 +294,13 @@ export function LogHours() {
     if (code === "not_hourly") return <SalariedNote />;
     if (code === "timesheet_locked") return <LockedNoSheet />;
     if (code === "no_open_period") {
+      const next = (sheet.error as { detail?: { next_start_date?: unknown } } | null)?.detail?.next_start_date;
       return (
-        <div className="p-6">
+        <div className="p-5">
           <EmptyState title="No pay period is open" level={1}>
-            There&apos;s no pay period to log hours for right now. Check back after your next one starts.
+            {typeof next === "string"
+              ? `Your next pay period starts ${formatDayLabel(next)}. You can log hours from then.`
+              : "There's no pay period to log hours for right now. Check back once the next one starts."}
           </EmptyState>
         </div>
       );

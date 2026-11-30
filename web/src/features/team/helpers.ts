@@ -51,7 +51,9 @@ export function memberName(member: Pick<Member, "display_name">): string | null 
 }
 
 /** What to call someone in a sentence: their name, else their email. */
-export function memberTitle(member: Pick<Member, "display_name" | "email">): string {
+export function memberTitle(member: Pick<Member, "display_name" | "email"> & { status?: Member["status"] }): string {
+  // Until they accept, a person is known by the email they were invited at.
+  if (member.status === "invited") return member.email;
   return memberName(member) ?? member.email;
 }
 
@@ -125,12 +127,9 @@ export function rowActions(member: Member, members: readonly Member[], selfMembe
       note: isLastActiveAdmin(member, members) ? null : "Another Admin can change your role.",
     };
   }
+  // Employees and former employees are managed elsewhere; one footnote under the table says so (TR4).
   if (member.role === "employee" || member.status === "former") {
-    return {
-      changeTo: null,
-      canRemove: false,
-      note: member.status === "former" ? "Keeps read-only access to their documents." : "Managed on their employee record.",
-    };
+    return { changeTo: null, canRemove: false, note: null };
   }
   if (isLastActiveAdmin(member, members)) {
     return { changeTo: null, canRemove: false, note: "The only Admin. Make someone else an Admin first." };
@@ -142,7 +141,7 @@ export function rowActions(member: Member, members: readonly Member[], selfMembe
 export function soleAdminHint(members: readonly Member[], selfMembershipId: string | undefined): string | null {
   const self = members.find((m) => m.id === selfMembershipId);
   if (!self || !isLastActiveAdmin(self, members)) return null;
-  return "You're the only Admin. Invite another Admin before anyone can change your role or access, so the company is never left without one.";
+  return "Invite a second Admin so the company is never left without one. Until then, nobody can change your role or remove you.";
 }
 
 // --- Dialog copy -------------------------------------------------------------------------------

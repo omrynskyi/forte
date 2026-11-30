@@ -20,11 +20,11 @@ function me(role: "admin" | "payroll_manager" | "employee", status = "active", c
 test("nav lists per role", () => {
   assert.deepEqual(
     ADMIN_NAV.map((i) => i.href),
-    ["/admin", "/payroll", "/timesheets", "/employees", "/admin/team", "/admin/history", "/admin/setup"],
+    ["/admin", "/payroll", "/timesheets", "/employees", "/corrections", "/admin/team", "/admin/history", "/admin/setup"],
   );
   assert.deepEqual(
     MANAGER_NAV.map((i) => i.href),
-    ["/employees", "/timesheets", "/payroll", "/corrections", "/admin/history?tab=audit"],
+    ["/payroll", "/timesheets", "/employees", "/corrections", "/admin/history"],
   );
   assert.equal(navFor("admin"), ADMIN_NAV);
   assert.equal(navFor("payroll_manager"), MANAGER_NAV);
@@ -37,7 +37,8 @@ test("activeHref: longest match wins, nested routes keep their section lit", () 
   assert.equal(activeHref(ADMIN_NAV, "/employees/abc"), "/employees");
   assert.equal(activeHref(MANAGER_NAV, "/corrections/new"), "/corrections");
   assert.equal(activeHref(MANAGER_NAV, "/payrollish"), null);
-  assert.equal(activeHref(MANAGER_NAV, "/admin/history"), "/admin/history?tab=audit");
+  assert.equal(activeHref(MANAGER_NAV, "/admin/history"), "/admin/history");
+  assert.equal(activeHref(ADMIN_NAV, "/corrections/new"), "/corrections");
   assert.equal(activeHref(ADMIN_NAV, "/admin/history"), "/admin/history");
 });
 

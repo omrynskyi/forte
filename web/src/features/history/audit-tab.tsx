@@ -1,18 +1,19 @@
 "use client";
 /**
- * Tab 2 of History and audit: the audit trail (GET /api/audit, AUD-1). Admins see the whole
+ * Tab 2 of History: the audit trail (GET /api/audit, AUD-1). Admins see the whole
  * company; the API narrows a Payroll Manager to their own actions, so nothing here filters by actor.
  * Entries that carry before/after data expand into a field-by-field comparison.
  */
 import { Fragment, useId, useState } from "react";
 
-import { EmptyState, ErrorState, LoadingState, Select, cx } from "@/components/ui";
+import { EmptyState, ErrorState, LoadingState, Person, Select, TABLE, cx } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 
 import {
   actorName,
   actorRoleLabel,
   AUDIT_LIMIT,
+  auditDay,
   diffRows,
   ENTITY_FILTERS,
   entityFilterLabel,
@@ -23,30 +24,24 @@ import {
   type AuditEntry,
 } from "./helpers";
 
-const TH = "border-b-2 border-ink px-3 pb-3 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted";
-
 export function AuditTab({ ownOnly }: { ownOnly: boolean }) {
   const [entity, setEntity] = useState("");
   const query = $api.useQuery("get", "/api/audit", { params: { query: { entity_type: entityTypeParam(entity) } } });
   const filterOptions = ENTITY_FILTERS.map((f) => ({ value: f.value, label: f.label }));
 
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-heading m-0">Audit log</h2>
-          <p className="m-0 text-base text-ink-soft">
-            {ownOnly
-              ? "Every change you made to pay, bank details and approvals, and when."
-              : "Every change to pay, bank details and approvals, with who made it and when."}
-          </p>
-        </div>
+    <section aria-label="Audit log" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 text-sm text-ink-soft">
+          {ownOnly ? "The changes you made, newest first." : "Every change, with who made it, newest first."}
+        </p>
         <Select
           label="Show changes to"
+          hideLabel
           value={entity}
           onChange={(e) => setEntity(e.target.value)}
           options={filterOptions}
-          className="w-full sm:w-60"
+          className="w-full sm:w-56"
         />
       </div>
 
@@ -74,37 +69,50 @@ export function AuditTab({ ownOnly }: { ownOnly: boolean }) {
 }
 
 function AuditTable({ entries }: { entries: AuditEntry[] }) {
+  // Group by Pacific calendar day, newest first (the API already sorts).
+  const groups: Array<{ day: string; items: AuditEntry[] }> = [];
+  for (const e of entries) {
+    const day = auditDay(e.created_at);
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.items.push(e);
+    else groups.push({ day, items: [e] });
+  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse">
+    <div className={TABLE.wrap}>
+      <table className={TABLE.table} style={{ minWidth: 640 }}>
         <caption className="sr-only">Audit log, newest first</caption>
         <thead>
           <tr>
-            <th scope="col" className={TH}>
-              When
+            <th scope="col" className={cx(TABLE.th, "w-28")}>
+              Time
             </th>
-            <th scope="col" className={TH}>
+            <th scope="col" className={TABLE.th}>
               Who
             </th>
-            <th scope="col" className={TH}>
-              What changed
+            <th scope="col" className={TABLE.th}>
+              What happened
             </th>
-            <th scope="col" className={cx(TH, "text-right")}>
-              Details
+            <th scope="col" className={cx(TABLE.th, "text-right")}>
+              <span className="sr-only">Details</span>
             </th>
           </tr>
         </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <AuditRow key={entry.id} entry={entry} />
-          ))}
-        </tbody>
+        {groups.map((g) => (
+          <tbody key={g.day}>
+            <tr>
+              <th scope="rowgroup" colSpan={4} className="border-b border-line bg-paper px-4 pt-5 pb-2 text-left text-[13px] font-medium text-ink-muted">
+                {g.day}
+              </th>
+            </tr>
+            {g.items.map((entry) => (
+              <AuditRow key={entry.id} entry={entry} />
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
 }
-
-const CELL = "border-b border-line px-3 py-4 align-top text-base text-ink";
 
 function AuditRow({ entry }: { entry: AuditEntry }) {
   const [open, setOpen] = useState(false);
@@ -116,23 +124,23 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
   return (
     <Fragment>
       <tr>
-        <td className={cx(CELL, "whitespace-nowrap")}>
-          <div className="text-note text-ink-muted">{when.date}</div>
-          <div className="text-note text-ink-muted">{when.time}</div>
+        <td className={cx(TABLE.td, "whitespace-nowrap font-mono text-[13px] text-ink-muted")}>
+          <time dateTime={entry.created_at} title={`${when.date}, ${when.time}`}>
+            {when.time.replace(" PT", "")}
+          </time>
         </td>
-        <td className={CELL}>
-          <strong>{actorName(entry)}</strong>
-          {role && <div className="text-note text-ink-muted">{role}</div>}
+        <td className={TABLE.td}>
+          <Person name={actorName(entry)} detail={role ?? undefined} strong={false} />
         </td>
-        <td className={CELL}>{entry.summary}</td>
-        <td className={cx(CELL, "text-right")}>
+        <td className={cx(TABLE.td, "font-medium")}>{entry.summary}</td>
+        <td className={cx(TABLE.td, "text-right")}>
           {expandable && (
             <button
               type="button"
               aria-expanded={open}
               aria-controls={panelId}
               onClick={() => setOpen((v) => !v)}
-              className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold underline underline-offset-3 hover:decoration-2"
+              className="inline-flex min-h-9 items-center whitespace-nowrap text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
             >
               {open ? "Hide changes" : "Show changes"}
               <span className="sr-only"> for “{entry.summary}”</span>
@@ -142,7 +150,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
       </tr>
       {expandable && open && (
         <tr id={panelId}>
-          <td colSpan={4} className="border-b border-line bg-paper-alt px-3 py-4">
+          <td colSpan={4} className="border-b border-line bg-paper-alt px-4 py-4">
             <ChangeDetail entry={entry} />
           </td>
         </tr>
@@ -154,19 +162,20 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
 /** Before / after, one row per field. Unchanged fields are hidden unless nothing changed. */
 function ChangeDetail({ entry }: { entry: AuditEntry }) {
   const rows = visibleRows(diffRows(entry.before, entry.after));
+  const head = "px-3 pb-2 text-left text-[13px] font-medium text-ink-muted";
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[480px] border-collapse text-sm">
         <caption className="sr-only">What changed, before and after</caption>
         <thead>
           <tr>
-            <th scope="col" className="px-3 pb-2 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted">
+            <th scope="col" className={head}>
               Field
             </th>
-            <th scope="col" className="px-3 pb-2 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted">
+            <th scope="col" className={head}>
               Before
             </th>
-            <th scope="col" className="px-3 pb-2 text-left text-xs font-normal uppercase tracking-[0.12em] text-ink-muted">
+            <th scope="col" className={head}>
               After
             </th>
           </tr>
@@ -174,11 +183,11 @@ function ChangeDetail({ entry }: { entry: AuditEntry }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className="border-t border-line">
-              <th scope="row" className="px-3 py-2 text-left font-semibold text-ink">
+              <th scope="row" className="px-3 py-2 text-left font-medium text-ink">
                 {r.label}
               </th>
-              <td className="num px-3 py-2 text-ink-soft">{r.before ?? "—"}</td>
-              <td className="num px-3 py-2 font-semibold text-ink">{r.after ?? "—"}</td>
+              <td className="num px-3 py-2 text-ink-soft">{r.before ?? "None"}</td>
+              <td className="num px-3 py-2 font-medium text-ink">{r.after ?? "None"}</td>
             </tr>
           ))}
         </tbody>

@@ -70,7 +70,7 @@ export function DevSwitcher() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line-soft bg-card p-4"
                 >
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-base font-semibold text-ink">{u.display_name}</span>
+                    <span className="text-base font-medium text-ink">{u.display_name}</span>
                     <span className="text-note break-all">{u.email}</span>
                   </div>
                   <Button size="sm" onClick={() => signInAs(u.email)} disabled={login.isPending}>
@@ -88,7 +88,6 @@ export function DevSwitcher() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
       <header className="flex flex-col gap-2">
-        <p className="eyebrow">Development only</p>
         <h1 className="text-title m-0">Dev sign-in switcher</h1>
         <p className="text-lead m-0">Pick a person and you&rsquo;re signed in as them. No email needed.</p>
       </header>

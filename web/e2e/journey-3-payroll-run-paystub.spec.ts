@@ -55,8 +55,8 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
 
     // --- Create the regular run for the open pay period.
     await page.goto("/payroll");
-    await expect(page.getByRole("heading", { level: 1, name: "Payroll runs" })).toBeVisible();
-    await page.getByRole("button", { name: /^Create payroll for / }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Payroll" })).toBeVisible();
+    await page.getByRole("button", { name: /^Start .* payroll$/ }).click();
     await expect(page).toHaveURL(RUN_URL);
     runUrl = page.url();
     runId = runUrl.split("/").pop() ?? "";
@@ -71,8 +71,8 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     // Only Rosa's empty sheet (she is not onboarded, so she is left out of the run) is still open.
     await expect(page.getByText(/1 hourly timesheet isn't approved yet/)).toBeVisible();
     await expect(page.getByText("6 people are ready to be paid.")).toBeVisible();
-    await expect(page.getByText(/Rosa Delgado is left out\./)).toBeVisible();
-    await expect(page.getByText(/Sam Whitfield is left out\./)).toBeVisible();
+    // Everyone left out is one line, not a sentence each (R3).
+    await expect(page.getByText(/Rosa Delgado and Sam Whitfield aren't in this payroll\./)).toBeVisible();
 
     const table = page.getByRole("table", { name: "Pay for each employee in this run" });
     for (const name of [
@@ -106,7 +106,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     // --- Submit for approval.
     await page.getByRole("button", { name: "Submit for approval" }).click();
     await expect(
-      page.getByText("Hours are locked. An Admin who didn't submit it reviews and approves it."),
+      page.getByText(/Hours are locked\. An Admin who didn't submit it reviews and approves it/),
     ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Pay in this run" })).toBeVisible();
     await expect(page.getByText("Submitted", { exact: true }).first()).toBeVisible();
@@ -132,7 +132,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
       new URL(runUrl).pathname,
     );
     await expect(page.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Send back/ })).toHaveCount(0);
     await expect(
       page.locator("tbody", { hasText: "Tomas Weber" }).getByText("Locked", { exact: true }),
     ).toBeVisible();
@@ -142,17 +142,17 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await page.setViewportSize(VIEWPORTS.phone);
 
     await signInAs(page, EMPLOYEE, "/me");
-    await expect(page.getByRole("heading", { level: 1, name: "Hi, Devon." })).toBeVisible();
-    await expect(page.getByText(/^Pay on /)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Hi, Devon" })).toBeVisible();
+    await expect(page.getByText(/^Next payday, /)).toBeVisible();
     await expect(page.getByText(DEVON_NET).first()).toBeVisible();
     await expect(
-      page.getByText("You take home. This is a preview. It becomes final once payroll is approved."),
+      page.getByText("You take home. This is a preview. It becomes final once payroll is paid."),
     ).toBeVisible();
     const howItAdds = page.getByRole("link", { name: "See how it adds up" });
     await expect(howItAdds).toBeVisible();
 
     await page.goto("/me/paystubs");
-    await expect(page.getByRole("heading", { level: 1, name: "Your pay, explained." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Paystubs" })).toBeVisible();
     const stubs = page.getByRole("list", { name: "Paystubs" });
     const previewStub = stubs.getByRole("listitem").filter({ hasText: "Preview" });
     await expect(previewStub).toHaveCount(1);
@@ -167,7 +167,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
 
     await previewStub.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/me/paystubs/${itemId}$`));
-    await expect(page.getByText("This is a preview. It becomes final once payroll is approved.")).toBeVisible();
+    await expect(page.getByText("This is a preview. It becomes final once payroll is paid.")).toBeVisible();
     await expect(page.getByText("Will be sent to the account ending 3347")).toBeVisible();
     // Previews have no stored PDF yet.
     await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
@@ -180,11 +180,11 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await expect(page.getByRole("heading", { level: 1, name: /^Payroll for / })).toBeVisible();
 
     // Deadline countdown and the run waiting for approval.
-    await expect(page.getByText(/^Approve by /)).toBeVisible();
+    await expect(page.getByText(/Approve by/).first()).toBeVisible();
     await expect(page.getByText(/Approve today|Approve now|Time left to approve/).first()).toBeAttached();
     await expect(page.getByText(/until the cutoff/)).toBeAttached();
-    await expect(page.getByText(/Submitted on .*Hours are locked/)).toBeVisible();
-    await expect(page.getByText("The run is prepared and waiting for you.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/Submitted .*Hours are locked/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Waiting for your approval" })).toBeVisible();
 
     await page.getByRole("link", { name: "Review and approve" }).click();
     await expect(page).toHaveURL(runUrl);
@@ -194,7 +194,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await expect(panel.getByRole("heading", { name: "What leaves your bank account" })).toBeVisible();
     await expect(panel.getByText("Approved runs lock")).toBeVisible();
     await expect(panel.getByText("Total", { exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Cancel this run" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Cancel payroll" })).toBeVisible();
 
     // Isabel did not submit the run, so she can approve it. Approve has no confirmation step.
     await panel.getByRole("button", { name: "Approve payroll" }).click();
@@ -208,16 +208,15 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
       timeout: 30_000,
     });
     await expect(paid.getByText(/went to 6 people/)).toBeVisible();
-    await expect(paid.getByRole("list", { name: "Payment steps" })).toContainText(
-      "Approved and locked",
-    );
-    await expect(paid.getByRole("list", { name: "Payment steps" })).toContainText("Paid");
+    // Past steps aren't repeated once the run is paid (D3).
+    await expect(paid.getByRole("list", { name: "Payment steps" })).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Run progress" }).locator('[aria-current="step"]')).toHaveText(
       "Paid",
     );
-    await expect(page.getByText("Paid. Mistakes are fixed with a correction run.")).toBeVisible();
-    // Isabel has no employee record, so the history line names her by email.
-    await expect(page.getByText(/approved by isabel@larkspur\.example/)).toBeVisible();
+    await expect(page.getByText(/Paid payroll never changes/)).toBeVisible();
+    // Isabel has no employee record, so the API names her from her email (G11), never the raw email.
+    await expect(page.getByText(/approved by Isabel\./)).toBeVisible();
+    await expect(page.getByText(/isabel@larkspur\.example/)).toHaveCount(0);
 
     // The runs list and the Admin home both reflect the settled run.
     await page.goto("/payroll");
@@ -227,7 +226,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await page.goto("/admin");
     await expect(page.getByRole("heading", { level: 1, name: /^Payroll/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Review and approve" })).toHaveCount(0);
-    await expect(page.getByText(/Submitted on .*Hours are locked/)).toHaveCount(0);
+    await expect(page.getByText(/Submitted .*Hours are locked/)).toHaveCount(0);
   });
 
   test("employee reads the final plain-language paystub and downloads a real PDF", async ({
@@ -236,7 +235,7 @@ test.describe.serial("Journey 3: payroll run, approval and paystub", () => {
     await page.setViewportSize(VIEWPORTS.phone);
 
     await signInAs(page, EMPLOYEE, "/me/paystubs");
-    await expect(page.getByRole("heading", { level: 1, name: "Your pay, explained." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Paystubs" })).toBeVisible();
 
     // The preview became a real paystub: no Preview pill anywhere, newest pay date first.
     const stubs = page.getByRole("list", { name: "Paystubs" });

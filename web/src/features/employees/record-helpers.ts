@@ -112,18 +112,18 @@ export function toCompensationBody(f: ChangePayForm) {
 export const SEPARATION_OPTIONS: Array<{ value: SeparationType; label: string; hint: string }> = [
   {
     value: "involuntary",
-    label: "We are letting them go",
-    hint: "Final pay is due on their last day.",
+    label: "Laid off or let go",
+    hint: "",
   },
   {
     value: "voluntary_with_notice",
-    label: "They are leaving, with 72 hours' notice or more",
-    hint: "Final pay is due on their last day.",
+    label: "Quit with at least 72 hours' notice",
+    hint: "",
   },
   {
     value: "voluntary_without_notice",
-    label: "They are leaving, with less than 72 hours' notice",
-    hint: "Final pay is due within 72 hours of their last day.",
+    label: "Quit without notice",
+    hint: "Final pay is due within 72 hours of their last day, not on it.",
   },
 ];
 

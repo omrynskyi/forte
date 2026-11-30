@@ -135,13 +135,13 @@ export function approveBlockText(block: ApproveBlock, run: { cutoff_at: string |
   if (block === "separation_of_duties") {
     return {
       title: "A different Admin has to approve this",
-      body: "You submitted this run, and the person who submits a run can't also approve it. Ask another Admin to review and approve it. You can still cancel it.",
+      body: "You submitted this payroll, and whoever submits it can't also approve it. Ask another Admin to approve it. You can still cancel it.",
     };
   }
   const when = run.cutoff_at ? ` (${formatCutoff(run.cutoff_at)})` : "";
   return {
     title: "The approval deadline has passed",
-    body: `The deadline for this pay period${when} is over, so Forté won't approve this run. Paychecks may be late. You can cancel the run, which unlocks its hours.`,
+    body: `The deadline for this pay period${when} is over, so Forté won't approve this payroll. Paychecks may be late. You can cancel it, which unlocks its hours.`,
   };
 }
 

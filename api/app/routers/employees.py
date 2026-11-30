@@ -29,6 +29,7 @@ from app.db import get_db
 from app.errors import Conflict, Forbidden, NotFound
 from app.models import Company, Compensation, Employee, Membership, User
 from app.models.enums import MagicLinkPurpose, MembershipStatus, Role
+from app.names import name_from_email
 from app.schemas.common import AddressOut, BankAccountOut
 from app.schemas.employees import (
     CompensationIn,
@@ -284,7 +285,7 @@ def _member_name(db: Session, member_id: uuid.UUID | None, actor: Actor) -> str 
     if member.employee_id:
         employee = get_scoped(db, Employee, member.employee_id, actor)
         return f"{employee.first_name} {employee.last_name}"
-    return db.get(User, member.user_id).email
+    return name_from_email(db.get(User, member.user_id).email)
 
 
 def _compensation_out(

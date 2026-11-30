@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * D-03: /me/account (Emp-Deposit). The masked profile (SSN and bank account show last 4 only) with
+ * D-03: /me/account (v2 canvas "Profile and pay settings"). H1 "Account" with three equal sections
+ * (EA1). The masked profile (SSN and bank account show last 4 only) with
  * three edits: bank details, tax withholding, and name / address / SSN. Changing personal info asks
  * for the SSN again because the API replaces the whole record (PersonalInfoIn). A bank failure
  * reason shows under the field it is about. No change hold or personal email (cut, see D3 and
@@ -10,7 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Banner, Button, ErrorState, LoadingState } from "@/components/ui";
+import { Avatar, Banner, Button, ErrorState, LoadingState } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 
 import { BankForm, PersonalInfoForm, WithholdingForm } from "./forms";
@@ -19,30 +20,28 @@ import { depositLabel, formatAddress, maskedSsn, withholdingSummary } from "./he
 
 type Editing = "bank" | "withholding" | "personal" | null;
 
-function Row({ label, children, first }: { label: string; children: ReactNode; first?: boolean }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div
-      className={
-        "flex min-h-11 items-start justify-between gap-4 border-b border-line py-3" + (first ? " border-t-2 border-t-ink" : "")
-      }
-    >
-      <span className="shrink-0 text-sm text-ink-muted">{label}</span>
-      <span className="min-w-0 text-right break-words">{children}</span>
+    <div className="flex min-h-[52px] items-start justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
+      <span className="shrink-0 text-sm text-ink-soft">{label}</span>
+      <span className="min-w-0 text-right font-medium break-words">{children}</span>
     </div>
   );
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h2 className="font-display m-0 border-b-2 border-ink pb-3 text-xl leading-6 font-medium">{children}</h2>;
+  return <h2 className="text-label m-0">{children}</h2>;
 }
+
+const LIST = "flex flex-col overflow-hidden rounded-lg border border-line bg-card";
 
 /** Opening an editor unmounts the button that opened it, so move the keyboard to the editor's heading. */
 function EditorCard({ title, children }: { title: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
-    <section aria-label={title} className="flex flex-col gap-4 rounded-md bg-paper-alt p-6">
-      <h3 ref={heading} tabIndex={-1} className="text-heading m-0">
+    <section aria-label={title} className="flex flex-col gap-4 rounded-lg border border-line bg-card p-5">
+      <h3 ref={heading} tabIndex={-1} className="text-subtitle m-0">
         {title}
       </h3>
       {children}
@@ -75,21 +74,25 @@ function AccountBody({ profile }: { profile: Profile }) {
   }, [editing]);
 
   return (
-    <div className="flex flex-col gap-8 px-6 pt-8 pb-8">
-      <header className="flex flex-col gap-2">
-        <p className="eyebrow">Account</p>
-        <h1 className="text-title m-0">Direct deposit</h1>
+    <div className="flex flex-col gap-7 px-5 pt-6 pb-8">
+      <header className="flex items-center gap-4">
+        <Avatar name={`${profile.first_name} ${profile.last_name}`} />
+        <span className="flex min-w-0 flex-col">
+          <h1 className="text-title m-0 text-[26px]">Account</h1>
+          <span className="text-note">
+            {profile.first_name} {profile.last_name}
+          </span>
+        </span>
       </header>
 
       {notice && (
         <Banner tone="info" title={notice} />
       )}
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col">
-          <Row label="Paid to now" first>
-            <strong>{depositLabel(profile.deposit_account)}</strong>
-          </Row>
+      <section className="flex flex-col gap-2">
+        <SectionTitle>Direct deposit</SectionTitle>
+        <div className={LIST}>
+          <Row label="Paid to now">{depositLabel(profile.deposit_account)}</Row>
         </div>
         {editing === "bank" ? (
           <EditorCard title="Change bank details">
@@ -103,20 +106,20 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button id="edit-bank" variant="quiet" className="-ml-6" onClick={() => open("bank")}>
+            <Button id="edit-bank" variant="quiet" className="-ml-2 self-start" onClick={() => open("bank")}>
               {profile.deposit_account ? "Change bank details" : "Add bank details"}
             </Button>
           </div>
         )}
       </section>
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col">
-          <SectionTitle>Your details</SectionTitle>
+      <section className="flex flex-col gap-2">
+        <SectionTitle>Your details</SectionTitle>
+        <div className={LIST}>
           <Row label="Name">{`${profile.first_name} ${profile.last_name}`}</Row>
           <Row label="Work email">{profile.email}</Row>
           <Row label="Social Security number">
-            <span className="num">{maskedSsn(profile.ssn_last4)}</span>
+            <span className="num font-mono text-[13px]">{maskedSsn(profile.ssn_last4)}</span>
           </Row>
           <Row label="Home address">{profile.address ? formatAddress(profile.address) : "Not set"}</Row>
         </div>
@@ -136,16 +139,16 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button id="edit-personal" variant="quiet" className="-ml-6" onClick={() => open("personal")}>
+            <Button id="edit-personal" variant="quiet" className="-ml-2 self-start" onClick={() => open("personal")}>
               Change name, address or SSN
             </Button>
           </div>
         )}
       </section>
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col">
-          <SectionTitle>Tax withholding</SectionTitle>
+      <section className="flex flex-col gap-2">
+        <SectionTitle>Tax withholding</SectionTitle>
+        <div className={LIST}>
           <Row label="W-4 and DE 4">{withholdingSummary(profile.withholding)}</Row>
         </div>
         {editing === "withholding" ? (
@@ -161,7 +164,7 @@ function AccountBody({ profile }: { profile: Profile }) {
           </EditorCard>
         ) : (
           <div className="flex">
-            <Button id="edit-withholding" variant="quiet" className="-ml-6" onClick={() => open("withholding")}>
+            <Button id="edit-withholding" variant="quiet" className="-ml-2 self-start" onClick={() => open("withholding")}>
               Change tax withholding
             </Button>
           </div>

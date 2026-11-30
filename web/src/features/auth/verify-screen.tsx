@@ -87,7 +87,6 @@ export function VerifyScreen() {
       <AuthShell>
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-3">
-            <p className="eyebrow">Sign in</p>
             <h1 className="text-title m-0">{title}</h1>
             <Banner tone="alert">{body}</Banner>
           </div>
@@ -106,7 +105,6 @@ export function VerifyScreen() {
   return (
     <AuthShell>
       <div className="flex flex-col gap-3">
-        <p className="eyebrow">Sign in</p>
         <h1 className="text-title m-0">Signing you in.</h1>
         <LoadingState label="Checking your link" />
       </div>
