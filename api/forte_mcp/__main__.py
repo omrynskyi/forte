@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 import httpx
 from mcp.server.fastmcp import FastMCP
 
-from forte_mcp import hours, payroll
+from forte_mcp import hours, payroll, paystubs
 
 
 def request(client: httpx.Client, method: str, path: str, **kwargs):
@@ -56,6 +56,7 @@ def main():
         call = partial(request, client)
         hours.register(server, call)
         payroll.register(server, call)
+        paystubs.register(server, call)
         server.run(transport="stdio")
 
 
