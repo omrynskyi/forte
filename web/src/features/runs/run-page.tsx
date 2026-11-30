@@ -359,7 +359,7 @@ function Actions({ run, footnote }: { run: Run; footnote?: string }) {
         </p>
         {canCancel && (
           <Button variant="quiet" size="sm" onClick={() => setConfirmCancel(true)} disabled={busy}>
-            {BUTTON_LABEL.cancel.idle}
+            {BUTTON_LABEL.cancel}
           </Button>
         )}
       </div>
