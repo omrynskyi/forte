@@ -18,11 +18,16 @@ export function LoginScreen() {
   const next = safeNext(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
   const requestLink = $api.useMutation("post", "/api/auth/magic-link");
 
   function send(address: string) {
+    setResent(false);
     rememberNext(next);
-    requestLink.mutate({ body: { email: address } }, { onSuccess: () => setSentTo(address) });
+    requestLink.mutate({ body: { email: address } }, { onSuccess: () => {
+      setResent(sentTo === address);
+      setSentTo(address);
+    } });
   }
 
   function onSubmit(e: FormEvent) {
@@ -36,6 +41,7 @@ export function LoginScreen() {
       <AuthShell>
         <CheckYourEmail
           email={sentTo}
+          resent={resent}
           resending={requestLink.isPending}
           resendError={requestLink.isError ? apiErrorMessage(requestLink.error) : undefined}
           onResend={() => send(sentTo)}
@@ -94,12 +100,14 @@ export function LoginScreen() {
 function CheckYourEmail({
   email,
   resending,
+  resent,
   resendError,
   onResend,
   onChangeEmail,
 }: {
   email: string;
   resending: boolean;
+  resent: boolean;
   resendError?: string;
   onResend: () => void;
   onChangeEmail: () => void;
@@ -138,7 +146,8 @@ function CheckYourEmail({
         <Button onClick={onResend} loading={resending}>
           Send it again
         </Button>
-        <Button variant="quiet" onClick={onChangeEmail}>
+        <p role="status" className={resent ? "text-note m-0" : "sr-only"}>{resent ? "Another link requested. Check your inbox." : ""}</p>
+        <Button variant="quiet" disabled={resending} onClick={onChangeEmail}>
           Use a different email
         </Button>
       </div>
