@@ -96,14 +96,15 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function TabBar({ pathname, isHourly }: { pathname: string; isHourly: boolean }) {
+function TabBar({ pathname, isHourly }: { pathname: string; isHourly: boolean | undefined }) {
   const tabs = TABS.filter((t) => !t.hourlyOnly || isHourly);
   return (
     <nav
       aria-label="Main"
       className="sticky bottom-0 z-10 flex gap-1 border-t border-line bg-card px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
     >
-      {tabs.map((tab) => {
+      {isHourly === undefined && <div aria-hidden className="h-14 flex-1 animate-pulse rounded-sm bg-paper-alt" />}
+      {isHourly !== undefined && tabs.map((tab) => {
         const active = isActive(tab.href, pathname);
         return (
           <Link
@@ -199,7 +200,7 @@ export function EmployeeShell({ children }: { children: ReactNode }) {
     <Frame>
       <TopBar me={me} pathname={pathname} />
       <main className="flex min-w-0 flex-1 flex-col">{children}</main>
-      {showTabs && <TabBar pathname={pathname} isHourly={home.data?.is_hourly === true} />}
+      {showTabs && <TabBar pathname={pathname} isHourly={home.isPending ? undefined : home.data?.is_hourly === true} />}
     </Frame>
   );
 }

@@ -86,7 +86,7 @@ function StepScreen({ step }: { step: Step }) {
 
   if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} level={1} />;
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => profile.refetch()} level={1} />;
-  if (!me.data || !profile.data || redirectTo) return <LoadingState label="Loading your setup" />;
+  if (!me.data || !profile.data || redirectTo) return <LoadingState layout="form" className="px-5 pt-6" label="Loading your setup" />;
 
   const p = profile.data;
   const common = { variant: "wizard" as const };
@@ -132,7 +132,7 @@ function StepScreen({ step }: { step: Step }) {
 export function OnboardingStep({ step }: { step: Step }) {
   // useSearchParams() needs a Suspense boundary (web/AGENTS.md).
   return (
-    <Suspense fallback={<LoadingState label="Loading your setup" />}>
+    <Suspense fallback={<LoadingState layout="form" className="px-5 pt-6" label="Loading your setup" />}>
       <StepScreen step={step} />
     </Suspense>
   );
@@ -148,5 +148,5 @@ export function OnboardingIndex() {
     router.replace(first === null ? "/me" : STEP_PATHS[first]);
   }, [first, router]);
   if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} level={1} />;
-  return <LoadingState label="Loading your setup" />;
+  return <LoadingState layout="form" className="px-5 pt-6" label="Loading your setup" />;
 }

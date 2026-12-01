@@ -110,7 +110,7 @@ function RecentStubs({ stubs }: { stubs: Home["recent"] }) {
 export function EmployeeHome() {
   const home = $api.useQuery("get", "/api/me/home", {}, { staleTime: 30_000 });
 
-  if (home.isPending) return <LoadingState label="Loading your pay" />;
+  if (home.isPending) return <LoadingState layout="detail" className="px-5 pt-6" label="Loading your pay" />;
   if (home.isError) {
     return (
       <div className="p-5">

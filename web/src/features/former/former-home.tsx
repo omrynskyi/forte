@@ -71,7 +71,7 @@ export function FormerHome() {
           Paystubs
         </h2>
         {stubs.isPending ? (
-          <LoadingState label="Loading your paystubs" />
+          <LoadingState layout="list" label="Loading your paystubs" />
         ) : stubs.isError ? (
           <ErrorState error={stubs.error} onRetry={() => stubs.refetch()} title="We couldn't load your paystubs" />
         ) : ordered.length === 0 ? (
