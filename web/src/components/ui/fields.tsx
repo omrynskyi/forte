@@ -11,6 +11,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react
 import { parseDollarsToCents, parseHoursToMinutes } from "@/lib/money";
 
 import { cx } from "./cx";
+import { DateCalendar } from "./date-calendar";
 
 const CONTROL =
   "block h-12 w-full box-border rounded-sm border bg-card px-3.5 text-base text-ink placeholder:text-ink-muted " +
@@ -187,20 +188,24 @@ export type DateFieldProps = FieldShellProps &
     onChange: (value: string) => void;
   };
 
-export function DateField({ label, hint, error, className, id: idProp, onChange, ...rest }: DateFieldProps) {
+export function DateField({ label, hideLabel, hint, error, className, id: idProp, value, onChange, ...rest }: DateFieldProps) {
   const auto = useId();
   const id = idProp ?? auto;
   return (
-    <Shell id={id} label={label} hint={hint} error={error} className={className}>
-      <input
-        id={id}
-        type="date"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        className={cx(CONTROL, borderFor(error))}
-        onChange={(e) => onChange(e.target.value)}
-        {...rest}
-      />
+    <Shell id={id} label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
+      <div className="relative">
+        <input
+          id={id}
+          type="date"
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, hint, error)}
+          className={cx(CONTROL, borderFor(error), "pr-12 [&::-webkit-calendar-picker-indicator]:hidden")}
+          onChange={(e) => onChange(e.target.value)}
+          {...rest}
+        />
+        <DateCalendar label={label} value={value} min={rest.min} max={rest.max} disabled={rest.disabled || rest.readOnly} onChange={onChange} />
+      </div>
     </Shell>
   );
 }

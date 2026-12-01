@@ -33,6 +33,19 @@ test.describe.serial("Journey 5: termination, former employee, history and audit
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "End Jun's employment" })).toBeVisible();
 
+    const lastDay = dialog.getByLabel("Last day worked", { exact: true });
+    const originalDate = await lastDay.inputValue();
+    const hireDate = (await lastDay.getAttribute("min"))!;
+    await lastDay.fill(hireDate);
+    await dialog.getByRole("button", { name: "Open calendar" }).click();
+    const calendar = dialog.getByRole("dialog", { name: "Last day worked" });
+    await expect(calendar.getByRole("button", { name: /previous month/i })).toBeDisabled();
+    await expect(calendar.locator(`[data-day="${hireDate}"] button`)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await lastDay.fill(originalDate);
+
     await dialog.getByLabel("Quit with at least 72 hours' notice").check();
     await expect(dialog.getByText("Final paycheck due")).toBeVisible();
     // The irreversible step says so right next to the button (X1).
