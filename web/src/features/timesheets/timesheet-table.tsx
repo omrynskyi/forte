@@ -222,27 +222,47 @@ function SheetRows({
 }
 
 function DailyHours({ days, byDate }: { days: string[]; byDate: ReadonlyMap<string, number> }) {
+  const weeks = splitWeeks(days);
+  if (!weeks.length) return null;
+
   return (
-    <ul className="m-0 grid max-w-3xl list-none grid-cols-7 gap-x-2 gap-y-3 p-0 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
-      {days.map((d) => {
-        const minutes = byDate.get(d) ?? 0;
-        const weekend = weekdayLabel(d) === "Sat" || weekdayLabel(d) === "Sun";
-        return (
-          <li key={d} className="flex flex-col items-center gap-0.5 text-center">
-            <span aria-hidden className={cx("text-xs", weekend ? "text-ink-muted" : "text-ink-soft")}>
-              {weekdayLabel(d)}
-            </span>
-            <span aria-hidden className="text-xs text-ink-muted">
-              {shortDate(d)}
-            </span>
-            <span className="num text-[15px] font-medium text-ink">
-              <span className="sr-only">{longDay(d)}: </span>
-              {minutes > 0 ? hours(minutes) : <span aria-label="no hours">–</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="max-w-2xl overflow-hidden rounded-lg border border-line-strong bg-card">
+      <table className="w-full table-fixed border-collapse text-center">
+        <caption className="border-b border-line px-4 py-2 text-left text-sm font-medium">
+          {shortDate(days[0])} – {shortDate(days[days.length - 1])}
+        </caption>
+        <thead className="bg-paper-alt text-xs text-ink-soft">
+          <tr>
+            {weeks[0].map((date) => <th key={date} scope="col" className="py-2 font-medium">{weekdayLabel(date)}</th>)}
+            <th scope="col" className="w-24 border-l border-line font-medium">Week total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => (
+            <tr key={week[0]} className="border-t border-line">
+              {week.map((date) => {
+                const minutes = byDate.get(date) ?? 0;
+                return (
+                  <td key={date} className="border-r border-line px-1 py-2">
+                    <time dateTime={date} className="block text-xs text-ink-soft">
+                      <span aria-hidden>{Number(date.slice(-2))}</span>
+                      <span className="sr-only">{longDay(date)}</span>
+                    </time>
+                    {minutes ? (
+                      <span className="num text-base font-medium">{hours(minutes)}<span className="ml-0.5 text-xs font-normal text-ink-soft">h</span></span>
+                    ) : (
+                      <span className="text-ink-muted"><span aria-hidden>–</span><span className="sr-only">No hours</span></span>
+                    )}
+                  </td>
+                );
+              })}
+              {week.length < weeks[0].length && <td colSpan={weeks[0].length - week.length} />}
+              <td className="num border-l border-line bg-paper-alt px-2 font-semibold">{hours(totalForDays(byDate, week))} h</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
