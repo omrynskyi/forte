@@ -276,6 +276,7 @@ function PaystubBody({ d }: { d: Detail }) {
         <p className="m-0 text-[15px] text-ink-soft">{nothingOwed ? "Nothing more was owed on this paycheck." : d.headline}</p>
         {d.memo && <p className="text-note m-0">Note from payroll: {d.memo}</p>}
         <p className="text-note m-0 border-t border-line pt-3">{depositSentence(d)}</p>
+        <PaystubPdfButton paystub={d} />
       </section>
 
       <dl className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-label="Payroll schedule">
@@ -287,10 +288,7 @@ function PaystubBody({ d }: { d: Detail }) {
 
       <CorrectionStatus d={d} />
 
-      <div className="flex flex-col gap-2">
-        <PaystubPdfButton paystub={d} />
-        <StandardPaystub d={d} />
-      </div>
+      <StandardPaystub d={d} />
     </div>
   );
 }
