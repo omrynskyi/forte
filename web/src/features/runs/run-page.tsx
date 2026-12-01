@@ -182,7 +182,7 @@ function RunView({ run, showApprovePanel }: { run: Run; showApprovePanel: boolea
         </section>
 
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
-          {showApprovePanel ? <ApprovePanel run={run} /> : <ManagerPanel run={run} />}
+          {showApprovePanel ? <ApprovePanel key={run.id} run={run} /> : <ManagerPanel run={run} />}
         </aside>
       </div>
     </div>
