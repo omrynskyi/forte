@@ -24,12 +24,12 @@ const needsSetup = (r: Row) => !isFormer(r) && !r.ready;
 function StatusCell({ r }: { r: Row }) {
   if (isFormer(r)) return <Tag tone="quiet">Former</Tag>;
   if (!r.ready) {
+    const missing = missingLabels(r.missing);
     return (
       <span className="flex flex-col gap-1">
         <Tag tone="solid">Needs setup</Tag>
         <span className="text-note">
-          <span className="sr-only">Missing: </span>
-          {missingLabels(r.missing).join(", ")}
+          {missing.length > 0 && `Missing ${missing.length} ${missing.length === 1 ? "item" : "items"}: ${missing.join(", ")}`}
         </span>
       </span>
     );
@@ -92,6 +92,7 @@ export function EmployeeList() {
   const [filter, setFilter] = useState<Filter>("active");
   const [adding, setAdding] = useState(false);
   const countId = useId();
+  const searchId = useId();
 
   const all = useMemo(() => data ?? [], [data]);
   const counts = {
@@ -147,6 +148,7 @@ export function EmployeeList() {
               ]}
             />
             <TextField
+              id={searchId}
               label="Search employees"
               hideLabel
               type="search"
@@ -162,8 +164,14 @@ export function EmployeeList() {
             {isPending ? "Loading your team…" : (rows.length === 1 ? "1 person shown" : `${rows.length} people shown`)}
           </p>
           {!isPending && rows.length === 0 ? (
-            <EmptyState title={query.trim() ? "No one matches that search" : "No one here"}>
-              {query.trim() ? "Check the spelling, or clear the search to see everyone." : "Try a different filter."}
+            <EmptyState
+              title={query.trim() ? "No one matches that search" : "No one here"}
+              action={query.trim() && <Button onClick={() => {
+                setQuery("");
+                document.getElementById(searchId)?.focus();
+              }}>Clear search</Button>}
+            >
+              {query.trim() ? "Check the spelling, or clear the search to see this group." : "Try a different filter."}
             </EmptyState>
           ) : (
             <Table loadingRows={isPending ? 5 : 0} caption="Employees" columns={COLUMNS} rows={rows} rowKey={(r) => r.id} marked={needsSetup} />
