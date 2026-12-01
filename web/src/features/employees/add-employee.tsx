@@ -5,6 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { focusFirstInvalid } from "@/components/ui/focus-invalid";
 import { Banner, Button, DateField, MoneyField, Select, TextField } from "@/components/ui";
 import { $api, apiErrorMessage } from "@/lib/api/client";
 
@@ -34,12 +35,15 @@ export function AddEmployee({ id }: { id?: string }) {
     setInvited(null);
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (create.isPending) return;
     const found = validateEmployeeForm(form);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     setInvited(null);
     const email = form.email.trim();
     create.mutate(

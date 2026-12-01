@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { focusFirstInvalid } from "@/components/ui/focus-invalid";
 import { Banner, Button, TextField } from "@/components/ui";
 import { $api, apiErrorMessage, type Schemas } from "@/lib/api/client";
 
@@ -41,11 +42,14 @@ export function CompanyStep({
   };
   const blur = (key: keyof CompanyForm) => setTouched((t) => new Set(t).add(key));
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mutation.isPending) return;
     setSubmitted(true);
-    if (hasErrors(validateCompanyForm(form, exists))) return;
+    if (hasErrors(validateCompanyForm(form, exists))) {
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     const options = { onSuccess: onSaved };
     if (exists) update.mutate({ body: toCompanyUpdate(form) }, options);
     else create.mutate({ body: toCompanyCreate(form) }, options);

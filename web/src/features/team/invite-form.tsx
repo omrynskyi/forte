@@ -5,6 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { focusFirstInvalid } from "@/components/ui/focus-invalid";
 import { Banner, Button, Select, TextField } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 
@@ -22,11 +23,14 @@ export function InviteForm({ onInvited }: { onInvited: (email: string) => void }
   const error = touched || submitted ? found.email : undefined;
   const roleHint = INVITE_ROLES.find((r) => r.value === form.role)?.hint;
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (invite.isPending) return;
     setSubmitted(true);
-    if (hasErrors(found)) return;
+    if (hasErrors(found)) {
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     const email = form.email.trim();
     invite.mutate(
       { body: toInviteBody(form) },
