@@ -272,6 +272,8 @@ export function ConfirmDialog({
 export type TableColumn<Row> = {
   key: string;
   header: string;
+  width?: string;
+  placeholder?: ReactNode;
   /** Hide the header text visually (it stays for screen readers). */
   hideHeader?: boolean;
   /** Right-align with tabular numbers (money, hours). */
@@ -300,6 +302,7 @@ export function Table<Row>({
   rowKey,
   total,
   minWidth = 640,
+  loadingRows = 0,
   marked,
 }: {
   caption: string;
@@ -309,13 +312,17 @@ export function Table<Row>({
   total?: Record<string, ReactNode>;
   /** Below this width the table scrolls inside its card. */
   minWidth?: number;
+  loadingRows?: number;
   /** Rows that need attention get a thin ink edge on the left. */
   marked?: (row: Row) => boolean;
 }) {
   return (
     <div className={TABLE.wrap}>
-      <table className={TABLE.table} style={{ minWidth }}>
+      <table aria-busy={loadingRows > 0 || undefined} className={cx(TABLE.table, columns.every((c) => c.width) && "table-fixed")} style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
+        <colgroup>
+          {columns.map((c) => <col key={c.key} style={{ width: c.width }} />)}
+        </colgroup>
         <thead>
           <tr>
             {columns.map((c) => (
@@ -326,6 +333,11 @@ export function Table<Row>({
           </tr>
         </thead>
         <tbody>
+          {Array.from({ length: loadingRows }, (_, i) => (
+            <tr key={i} aria-hidden="true" className="[&:last-child>td]:border-b-0">
+              {columns.map((c) => <td key={c.key} className={TABLE.td}>{c.placeholder}</td>)}
+            </tr>
+          ))}
           {rows.map((row) => {
             const mark = marked?.(row) ?? false;
             return (

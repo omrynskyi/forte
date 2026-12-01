@@ -12,6 +12,7 @@
 //   thing that sets paid / failed (D8); the screen just keeps asking until it does.
 // - When the run settles we refresh the runs list, pay periods and dashboard (invalidateRunQueries).
 // - Retry reuses the run's idempotency key on the server, so a retry can never pay anyone twice.
+import { LoadingState } from "@/components/ui";
 import { Countdown } from "@/components/countdown";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -230,7 +231,8 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
 /** Deadline urgency stays beside the action; use the server clock rather than laptop time. */
 function ServerCountdown({ run }: { run: Run }) {
   const clock = $api.useQuery("get", "/api/dashboard", {}, { enabled: Boolean(run.cutoff_at), staleTime: 0, refetchOnMount: "always" });
-  if (!run.cutoff_at || run.run_type !== "regular" || !clock.data) return null;
+  if (!run.cutoff_at || run.run_type !== "regular") return null;
+  if (!clock.data) return clock.isError ? null : <LoadingState layout="card" label="Loading cutoff" />;
   return <Countdown key={clock.data.server_time} cutoffAt={run.cutoff_at} serverTime={clock.data.server_time}>Approve by {formatCutoff(run.cutoff_at)}.</Countdown>;
 }
 

@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Person, Segmented, Table, Tag, TextField } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Skeleton, PageHeader, Person, Segmented, Table, Tag, TextField } from "@/components/ui";
 import type { TableColumn } from "@/components/ui";
 import { $api } from "@/lib/api/client";
 import type { Schemas } from "@/lib/api/client";
@@ -42,6 +42,16 @@ const COLUMNS: Array<TableColumn<Row>> = [
   {
     key: "name",
     header: "Person",
+    width: "36%",
+    placeholder: (
+      <span className="flex h-10 items-center gap-3">
+        <Skeleton className="size-9 shrink-0 rounded-full! bg-mark/35!" />
+        <span className="grid flex-1 gap-2">
+          <Skeleton className="h-3 w-28 max-w-full bg-mark/45!" />
+          <Skeleton className="h-2.5 w-16 bg-mark/25!" />
+        </span>
+      </span>
+    ),
     cell: (r) => (
       <Link href={`/employees/${r.id}`} className="group block rounded-sm">
         <Person
@@ -52,11 +62,13 @@ const COLUMNS: Array<TableColumn<Row>> = [
       </Link>
     ),
   },
-  { key: "pay", header: "Pay", cell: (r) => <span className="num">{formatPay(r.pay_type, r.pay_amount_cents)}</span> },
-  { key: "status", header: "Payroll", cell: (r) => <StatusCell r={r} /> },
+  { key: "pay", header: "Pay", width: "25%", placeholder: <Skeleton className="h-3 w-20 bg-mark/35!" />, cell: (r) => <span className="num">{formatPay(r.pay_type, r.pay_amount_cents)}</span> },
+  { key: "status", header: "Payroll", width: "27%", placeholder: <Skeleton className="h-6 w-16 rounded-full! bg-mark/35!" />, cell: (r) => <StatusCell r={r} /> },
   {
     key: "open",
     header: "Open",
+    width: "12%",
+    placeholder: <Skeleton className="ml-auto h-3 w-8 bg-mark/35!" />,
     hideHeader: true,
     numeric: true,
     cell: (r) => (
@@ -105,7 +117,7 @@ export function EmployeeList() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Employees"
-        lead={lead}
+        lead={lead ?? (isPending && <span aria-hidden className="block h-[1lh]" />)}
         actions={
           <Button variant={adding ? "secondary" : "primary"} aria-expanded={adding} aria-controls="add-employee" onClick={() => setAdding((v) => !v)}>
             {adding ? "Close" : "Add employee"}
@@ -115,11 +127,9 @@ export function EmployeeList() {
 
       {adding && <AddEmployee id="add-employee" />}
 
-      {isPending ? (
-        <LoadingState label="Loading your team" />
-      ) : error ? (
+      {error ? (
         <ErrorState error={error} onRetry={retry} title="We couldn't load your team" />
-      ) : data.length === 0 ? (
+      ) : data?.length === 0 ? (
         <EmptyState title="No employees yet">
           Choose <strong className="font-medium text-ink">Add employee</strong>. They get an email to finish onboarding.
         </EmptyState>
@@ -131,9 +141,9 @@ export function EmployeeList() {
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "active", label: "Active", count: counts.active },
-                { value: "setup", label: "Needs setup", count: counts.setup },
-                { value: "former", label: "Former", count: counts.former },
+                { value: "active", label: "Active", count: isPending ? undefined : counts.active },
+                { value: "setup", label: "Needs setup", count: isPending ? undefined : counts.setup },
+                { value: "former", label: "Former", count: isPending ? undefined : counts.former },
               ]}
             />
             <TextField
@@ -149,14 +159,14 @@ export function EmployeeList() {
             />
           </div>
           <p id={countId} role="status" className="sr-only">
-            {rows.length === 1 ? "1 person shown" : `${rows.length} people shown`}
+            {isPending ? "Loading your team…" : (rows.length === 1 ? "1 person shown" : `${rows.length} people shown`)}
           </p>
-          {rows.length === 0 ? (
+          {!isPending && rows.length === 0 ? (
             <EmptyState title={query.trim() ? "No one matches that search" : "No one here"}>
               {query.trim() ? "Check the spelling, or clear the search to see everyone." : "Try a different filter."}
             </EmptyState>
           ) : (
-            <Table caption="Employees" columns={COLUMNS} rows={rows} rowKey={(r) => r.id} marked={needsSetup} />
+            <Table loadingRows={isPending ? 5 : 0} caption="Employees" columns={COLUMNS} rows={rows} rowKey={(r) => r.id} marked={needsSetup} />
           )}
           {filter === "former" && rows.length > 0 && (
             <p className="text-note m-0">Former employees keep read-only access to their paystubs and tax forms.</p>

@@ -72,7 +72,7 @@ export function RunList() {
       />
 
       {periodsQuery.isPending ? (
-        <LoadingState label="Loading pay periods" />
+        <LoadingState layout="card" label="Loading pay periods" />
       ) : periodsError ? (
         <ErrorState error={periodsError} title="We couldn't load pay periods" onRetry={() => void periodsQuery.refetch()} />
       ) : next ? null : (
@@ -86,7 +86,7 @@ export function RunList() {
           {selectedPeriod ? "Payroll for this work period" : "All payroll"}
         </h2>
         {runsQuery.isPending ? (
-          <LoadingState label="Loading payroll" />
+          <LoadingState layout="table" label="Loading payroll" />
         ) : runsError || !runsQuery.data ? (
           <ErrorState error={runsError} title="We couldn't load payroll" onRetry={() => void runsQuery.refetch()} />
         ) : shownRuns?.length === 0 ? (

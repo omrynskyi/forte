@@ -46,7 +46,7 @@ export function AuditTab({ ownOnly }: { ownOnly: boolean }) {
       </div>
 
       {query.isPending ? (
-        <LoadingState label="Loading the audit log" />
+        <LoadingState layout="table" label="Loading the audit log" />
       ) : query.error || !query.data ? (
         <ErrorState error={query.error} title="We couldn't load the audit log" onRetry={() => void query.refetch()} />
       ) : query.data.length === 0 ? (

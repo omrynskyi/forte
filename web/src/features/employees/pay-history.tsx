@@ -61,7 +61,7 @@ export function PayHistory({ employee, own }: { employee: Schemas["EmployeeOut"]
       </div>
       {canChange && changing && <ChangePay employee={employee} />}
       {history.isPending ? (
-        <LoadingState label="Loading pay history" />
+        <LoadingState layout="table" label="Loading pay history" />
       ) : history.error ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} title="We couldn't load pay history" />
       ) : history.data.length === 0 ? (

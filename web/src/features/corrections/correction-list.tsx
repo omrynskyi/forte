@@ -41,7 +41,7 @@ export function CorrectionList() {
       />
 
       {query.isPending ? (
-        <LoadingState label="Loading corrections" />
+        <LoadingState layout="table" label="Loading corrections" />
       ) : error || !query.data ? (
         <ErrorState
           error={{ detail: { message: correctionErrorMessage(error) } }}
