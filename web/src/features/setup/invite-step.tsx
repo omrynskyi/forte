@@ -115,8 +115,8 @@ export function InviteStep({
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={invite.isPending}>
-            {invite.isPending ? "Sending invite…" : "Send invite"}
+          <Button type="submit" size="sm" loading={invite.isPending}>
+            Send invite
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">

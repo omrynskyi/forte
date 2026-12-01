@@ -264,8 +264,8 @@ function CorrectionForm({ itemId, stub }: { itemId: string; stub: Detail }) {
             </Banner>
           ) : null}
 
-          <Button variant="primary" block onClick={submit} disabled={!canSubmit}>
-            {create.isPending ? "Creating correction…" : "Create correction"}
+          <Button loading={create.isPending} variant="primary" block onClick={submit} disabled={!canSubmit}>
+            Create correction
           </Button>
           <p className="text-note m-0">
             Then submit it for approval from its page. {first} gets a new paystub marked as a correction, and both runs stay in

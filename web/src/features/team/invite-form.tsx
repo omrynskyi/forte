@@ -79,8 +79,8 @@ export function InviteForm({ onInvited }: { onInvited: (email: string) => void }
           />
         </div>
         <div className="flex">
-          <Button type="submit" variant="primary" block disabled={invite.isPending}>
-            {invite.isPending ? "Sending invite…" : "Send invite"}
+          <Button type="submit" variant="primary" block loading={invite.isPending}>
+            Send invite
           </Button>
         </div>
       </form>

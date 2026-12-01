@@ -197,14 +197,10 @@ export function TeamView() {
         title={pending ? (pending.kind === "role" ? roleChangeTitle(pending.member, pending.to) : removeTitle(pending.member)) : ""}
         confirmLabel={
           pending?.kind === "role"
-            ? busy
-              ? "Saving…"
-              : pending.to === "admin"
+            ? pending.to === "admin"
                 ? "Make Admin"
                 : "Make Payroll Manager"
-            : busy
-              ? "Removing…"
-              : pending?.member.status === "invited"
+            : pending?.member.status === "invited"
                 ? "Cancel invite"
                 : "Remove"
         }

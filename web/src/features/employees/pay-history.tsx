@@ -174,8 +174,8 @@ function ChangePay({ employee }: { employee: Schemas["EmployeeOut"] }) {
         />
       </div>
       <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
-        <Button type="submit" variant="primary" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save pay change"}
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Save pay change
         </Button>
         <span className="text-note">Written to the audit log with your name.</span>
       </div>

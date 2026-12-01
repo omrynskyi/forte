@@ -115,8 +115,8 @@ export function ScheduleStep({
         )}
 
         <div className="flex">
-          <Button type="submit" variant="primary" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : unchanged ? "Continue" : "Save and continue"}
+          <Button type="submit" variant="primary" loading={save.isPending}>
+            {unchanged ? "Continue" : "Save and continue"}
           </Button>
         </div>
       </form>

@@ -67,11 +67,11 @@ function SensitiveRow({
             <Button
               variant="quiet"
               size="sm"
-              disabled={reveal.isPending}
+              loading={reveal.isPending}
               onClick={() => reveal.mutate({ params: { path: { employee_id: employeeId } }, body: { field } })}
               aria-label={`Show the full ${what.toLowerCase()}`}
             >
-              {reveal.isPending ? "Showing…" : "Show"}
+              Show
             </Button>
           )}
         </span>

@@ -77,6 +77,7 @@ export default function UiGalleryPage() {
           <Button variant="primary">Primary</Button>
           <Button>Secondary</Button>
           <Button variant="quiet">Quiet</Button>
+          <Button loading>Sign in</Button>
           <Button disabled>Disabled</Button>
         </div>
         <div className="flex gap-2">
@@ -159,7 +160,7 @@ export default function UiGalleryPage() {
         <EmptyState title="No runs yet" action={<Button>Start a run</Button>}>
           Your first run appears here.
         </EmptyState>
-        <LoadingState />
+        <LoadingState label="Loading example rows" layout="list" />
         <ErrorState
           error={{ detail: { code: "past_cutoff", message: "The cutoff has passed." } }}
           onRetry={() => undefined}

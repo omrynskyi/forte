@@ -135,8 +135,8 @@ export function AddEmployee({ id }: { id?: string }) {
           />
         </div>
         <div className="flex border-t border-line pt-5">
-          <Button type="submit" variant="primary" disabled={create.isPending}>
-            {create.isPending ? "Sending invite…" : "Send invite"}
+          <Button type="submit" variant="primary" loading={create.isPending}>
+            Send invite
           </Button>
         </div>
       </form>

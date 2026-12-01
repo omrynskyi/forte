@@ -121,8 +121,8 @@ export function CompanyStep({
           />
         </div>
         <div className="flex">
-          <Button type="submit" variant="primary" disabled={mutation.isPending}>
-            {mutation.isPending ? "Saving…" : "Save and continue"}
+          <Button type="submit" variant="primary" loading={mutation.isPending}>
+            Save and continue
           </Button>
         </div>
       </form>

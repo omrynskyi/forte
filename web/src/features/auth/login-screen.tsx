@@ -71,8 +71,8 @@ export function LoginScreen() {
             error={requestLink.isError ? apiErrorMessage(requestLink.error) : undefined}
           />
           <div>
-            <Button type="submit" variant="primary" block disabled={requestLink.isPending || !email.trim()}>
-              {requestLink.isPending ? "Sending…" : "Email me a sign-in link"}
+            <Button loading={requestLink.isPending} type="submit" variant="primary" block disabled={requestLink.isPending || !email.trim()}>
+              Email me a sign-in link
             </Button>
           </div>
         </form>
@@ -135,8 +135,8 @@ function CheckYourEmail({
       )}
 
       <div className="flex flex-col items-start gap-3">
-        <Button onClick={onResend} disabled={resending}>
-          {resending ? "Sending…" : "Send it again"}
+        <Button onClick={onResend} loading={resending}>
+          Send it again
         </Button>
         <Button variant="quiet" onClick={onChangeEmail}>
           Use a different email

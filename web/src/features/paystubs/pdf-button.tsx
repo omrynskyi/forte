@@ -44,8 +44,8 @@ export function PaystubPdfButton({ paystub }: { paystub: Schemas["PaystubSummary
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button variant="primary" onClick={onClick} disabled={busy} aria-busy={busy}>
-        {busy ? "Getting your PDF…" : "Download PDF"}
+      <Button variant="primary" onClick={onClick} loading={busy}>
+        Download PDF
       </Button>
       <p
         role={notice?.kind === "error" ? "alert" : "status"}

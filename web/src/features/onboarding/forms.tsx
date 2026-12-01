@@ -107,8 +107,8 @@ function FormShell({
   }
   const buttons = (
     <>
-      <Button type="submit" variant="primary" disabled={busy}>
-        {busy ? "Saving…" : submitLabel}
+      <Button type="submit" variant="primary" loading={busy}>
+        {submitLabel}
       </Button>
       {secondaryLabel && (
         <Button variant="quiet" onClick={onSecondary} disabled={busy}>

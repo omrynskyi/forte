@@ -149,7 +149,7 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
         )}
         <div className="flex flex-col gap-2.5">
           {canApprove && (
-            <Button
+            <Button loading={approve.isPending}
               variant="primary"
               block
               disabled={busy}
@@ -165,11 +165,11 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
                 );
               }}
             >
-              {approve.isPending ? "Approving…" : "Approve payroll"}
+              Approve payroll
             </Button>
           )}
           {canSendBack && (
-            <Button
+            <Button loading={back.isPending}
               block
               disabled={busy}
               onClick={() => {
@@ -180,7 +180,7 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
                 );
               }}
             >
-              {back.isPending ? "Sending back…" : "Send back for changes"}
+              Send back for changes
             </Button>
           )}
         </div>
@@ -199,7 +199,7 @@ function Review({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
       <ConfirmDialog
         open={confirmCancel}
         title="Cancel this payroll?"
-        confirmLabel={cancel.isPending ? "Cancelling…" : "Cancel payroll"}
+        confirmLabel="Cancel payroll"
         cancelLabel="Keep it"
         busy={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}
@@ -294,7 +294,7 @@ function Processing({
           <div>
             <Button
               block
-              disabled={approve.isPending}
+              loading={approve.isPending}
               onClick={() => {
                 setError(null);
                 approve.mutate(
@@ -307,7 +307,7 @@ function Processing({
                 );
               }}
             >
-              {approve.isPending ? "Sending…" : "Send the payment again"}
+              Send the payment again
             </Button>
           </div>
         )}
@@ -395,7 +395,7 @@ function Failed({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
       <Button
         variant="primary"
         block
-        disabled={retry.isPending}
+        loading={retry.isPending}
         onClick={() => {
           setError(null);
           retry.mutate(
@@ -408,7 +408,7 @@ function Failed({ run, onChanged }: { run: Run; onChanged: (run: Run) => void })
           );
         }}
       >
-        {retry.isPending ? "Retrying…" : "Retry payment"}
+        Retry payment
       </Button>
     );
   }
