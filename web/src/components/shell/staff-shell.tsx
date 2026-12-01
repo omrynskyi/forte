@@ -8,7 +8,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { $api, apiErrorCode } from "@/lib/api/client";
@@ -61,6 +61,24 @@ function Frame({ me, role, children }: { me: Me; role: StaffRole; children: Reac
   const items = navFor(role);
   const active = activeHref(items, pathname);
 
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    function revealActive() {
+      const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+      const bounds = nav.getBoundingClientRect();
+      const item = link.getBoundingClientRect();
+      if (item.right > bounds.right - 24) nav.scrollLeft += item.right - bounds.right + 24;
+      else if (item.left < bounds.left + 12) nav.scrollLeft += item.left - bounds.left - 12;
+    }
+    const observer = new ResizeObserver(revealActive);
+    observer.observe(nav);
+    revealActive();
+    return () => observer.disconnect();
+  }, [active]);
+
   function signOut() {
     logout.mutate(
       {},
@@ -80,17 +98,17 @@ function Frame({ me, role, children }: { me: Me; role: StaffRole; children: Reac
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-card">
-        <div className="mx-auto flex max-w-[1264px] flex-wrap items-center gap-x-10 px-4 md:flex-nowrap md:px-8">
-          <Link href={items[0].href} className="wordmark flex min-h-14 items-center text-2xl md:min-h-16">
+        <div className="mx-auto flex max-w-[1264px] flex-wrap items-center gap-x-10 px-4 lg:flex-nowrap lg:px-8">
+          <Link href={items[0].href} className="wordmark flex min-h-14 items-center text-2xl lg:min-h-16">
             Forté
           </Link>
 
           {/* Phones: the nav is its own row and scrolls sideways; the fade says there is more. */}
-          <nav
+          <nav ref={navRef}
             aria-label="Main"
-            className="order-last -mx-4 w-[calc(100%+2rem)] min-w-0 overflow-x-auto max-md:[mask-image:linear-gradient(to_right,black_80%,transparent)] md:order-none md:mx-0 md:w-auto md:flex-1"
+            className="order-last -mx-4 w-[calc(100%+2rem)] min-w-0 overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:flex-1"
           >
-            <ul className="m-0 flex list-none gap-6 p-0 px-4 pr-12 md:gap-7 md:px-0 md:pr-0">
+            <ul className="m-0 flex list-none gap-6 p-0 px-4 pr-12 lg:gap-7 lg:px-0 lg:pr-0">
               {items.map((item) => {
                 const on = item.href === active;
                 return (
@@ -99,7 +117,7 @@ function Frame({ me, role, children }: { me: Me; role: StaffRole; children: Reac
                       href={item.href}
                       aria-current={on ? "page" : undefined}
                       className={cx(
-                        "inline-flex min-h-12 items-center whitespace-nowrap text-[15px] font-medium md:min-h-16",
+                        "inline-flex min-h-12 items-center whitespace-nowrap text-[15px] font-medium lg:min-h-16",
                         on ? "text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "text-ink-muted hover:text-ink",
                       )}
                     >
@@ -144,7 +162,7 @@ function Frame({ me, role, children }: { me: Me; role: StaffRole; children: Reac
         </div>
       </header>
 
-      <main className="mx-auto min-w-0 max-w-[1264px] px-4 pt-8 pb-24 md:px-8 md:pt-10">{children}</main>
+      <main className="mx-auto min-w-0 max-w-[1264px] px-4 pt-8 pb-24 lg:px-8 lg:pt-10">{children}</main>
     </div>
   );
 }
