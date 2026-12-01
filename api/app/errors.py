@@ -5,6 +5,7 @@ shows `message` to the user, so write messages in plain language.
 """
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -57,6 +58,21 @@ def todo(task: str):  # noqa: ANN201
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default `input`/`ctx` can echo SSNs, account numbers or tokens,
+        # including a whole malformed body. Keep actionable field errors only.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [
+                    {key: value for key, value in error.items() if key in {"type", "loc", "msg"}}
+                    for error in exc.errors()
+                ]
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.exception_handler(AppError)
     async def _handle(_: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(

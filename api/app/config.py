@@ -78,6 +78,10 @@ class Settings(BaseSettings):
                 raise ValueError("FORTE_SESSION_COOKIE_SECURE must be true in prod")
             if self.storage_backend != "s3":
                 raise ValueError("FORTE_STORAGE_BACKEND must be s3 in prod")
+            if self.payments_webhook_secret.strip() in {"", "dev-webhook-secret"}:
+                raise ValueError(
+                    "FORTE_PAYMENTS_WEBHOOK_SECRET must be set to a real secret in prod"
+                )
         return self
 
 
