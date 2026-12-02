@@ -14,6 +14,8 @@ Shared services:
 """
 
 import uuid
+from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.routing import APIRoute
@@ -29,7 +31,14 @@ from app.models import Employee, Membership, PayPeriod, PayrollRun, TimeEntry, T
 from app.models.enums import EmploymentStatus, PayType, Role, RunState, RunType, TimesheetStatus
 from app.names import name_from_email
 from app.schemas.common import PayPeriodOut
-from app.schemas.timesheets import ReviewIn, TimeEntryOut, TimesheetEntriesPut, TimesheetOut
+from app.schemas.timesheets import (
+    HoursGroup,
+    HoursReport,
+    ReviewIn,
+    TimeEntryOut,
+    TimesheetEntriesPut,
+    TimesheetOut,
+)
 from app.services.readiness import current_compensation
 from app.services.timesheets import open_period
 
@@ -348,3 +357,59 @@ def _out(db: Session, sheet: Timesheet, actor: Actor) -> TimesheetOut:
 class TimesheetValidationError(AppError):
     status_code = 422
     code = "invalid_timesheet"
+
+
+@router.get("/reports/team-hours", response_model=HoursReport)
+def team_hours(
+    start_date: date | None = None,
+    end_date: date | None = None,
+    group_by: Literal["employee", "day", "status"] = "employee",
+    actor: Actor = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    """Sum recorded time in the open period, including sheets awaiting approval."""
+    period = open_period(db, actor.company_id, clock.today_pacific())
+    if period is None:
+        raise Conflict("There is no open pay period.", code="no_open_period")
+    start = start_date or period.start_date
+    end = end_date or period.end_date
+    if not period.start_date <= start <= end <= period.end_date:
+        raise TimesheetValidationError("Choose dates within the open period.")
+    keys = {
+        "employee": [Employee.id, Employee.first_name, Employee.last_name],
+        "day": [TimeEntry.work_date],
+        "status": [Timesheet.status],
+    }[group_by]
+    query = (
+        select(*keys, func.sum(TimeEntry.minutes))
+        .select_from(TimeEntry)
+        .join(Timesheet, Timesheet.id == TimeEntry.timesheet_id)
+        .join(Employee, Employee.id == Timesheet.employee_id)
+        .where(
+            Timesheet.pay_period_id == period.id,
+            Timesheet.company_id == actor.company_id,
+            TimeEntry.company_id == actor.company_id,
+            Employee.company_id == actor.company_id,
+            TimeEntry.work_date.between(start, end),
+        )
+        .group_by(*keys)
+        .order_by(*keys)
+    )
+    groups = []
+    for row in db.execute(query):
+        if group_by == "employee":
+            employee_id, first, last, minutes = row
+            groups.append(
+                HoursGroup(label=f"{first} {last}", employee_id=employee_id, minutes=minutes)
+            )
+        else:
+            key, minutes = row
+            groups.append(HoursGroup(label=str(key), minutes=minutes))
+    return HoursReport(
+        pay_period_id=period.id,
+        start_date=start,
+        end_date=end,
+        group_by=group_by,
+        groups=groups,
+        total_minutes=sum(g.minutes for g in groups),
+    )
