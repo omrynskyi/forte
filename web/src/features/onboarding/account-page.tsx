@@ -6,8 +6,9 @@
  * three edits: bank details, tax withholding, and name / address / SSN. Changing personal info asks
  * for the SSN again because the API replaces the whole record (PersonalInfoIn). A bank failure
  * reason shows under the field it is about. No change hold or personal email (cut, see D3 and
- * docs/DESIGN_NOTES.md).
+ * docs/DESIGN_NOTES.md). A final session section lets active employees sign out (D-11).
  */
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -50,6 +51,15 @@ function EditorCard({ title, children }: { title: string; children: ReactNode })
 }
 
 function AccountBody({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient();
+  const logout = $api.useMutation("post", "/api/auth/logout", {
+    onSuccess: async () => {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      // A document navigation also drops the router's preserved account/form state.
+      window.location.replace("/login");
+    },
+  });
   const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -169,6 +179,23 @@ function AccountBody({ profile }: { profile: Profile }) {
             </Button>
           </div>
         )}
+      </section>
+
+      <section aria-label="Sign out" className="flex flex-col gap-3 border-t border-line pt-6">
+        {logout.isError && (
+          <Banner tone="alert" title="Couldn't sign out">
+            Check your connection and try again.
+          </Banner>
+        )}
+        <Button
+          variant="secondary"
+          className="w-full"
+          loading={logout.isPending}
+          onClick={() => logout.mutate({})}
+        >
+          {logout.isPending ? "Signing out…" : "Sign out"}
+        </Button>
+        <p className="text-note m-0 text-center">{profile.email}</p>
       </section>
     </div>
   );
