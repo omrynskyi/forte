@@ -51,3 +51,9 @@ def register(server, call):
                 for row in rows
             ]
         }
+
+    @server.tool()
+    def submit_run_for_review(run_id: UUID) -> dict:
+        """Submit a draft for approval once. If the outcome is unknown, check get_run_review before retrying."""
+        run = call("POST", f"/api/runs/{run_id}/submit", json={})
+        return {key: run[key] for key in ("id", "state", "submitted_at", "allowed_actions")}
