@@ -645,6 +645,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/my-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personal Hours */
+        get: operations["personal_hours_api_reports_my_hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/team-hours": {
         parameters: {
             query?: never;
@@ -657,6 +674,23 @@ export interface paths {
          * @description Sum recorded time in the open period, including sheets awaiting approval.
          */
         get: operations["team_hours_api_reports_team_hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/timesheet-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Queue */
+        get: operations["review_queue_api_reports_timesheet_queue_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1772,6 +1806,28 @@ export interface components {
             run_id: string;
             run_type: components["schemas"]["RunType"];
         };
+        /** PersonalHours */
+        PersonalHours: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Entries */
+            entries: components["schemas"]["TimeEntryIn"][];
+            /**
+             * Period Id
+             * Format: uuid
+             */
+            period_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Total Minutes */
+            total_minutes: number;
+        };
         /**
          * PersonalInfoIn
          * @description Onboarding step 1 (Emp-Onboard-1). Legal name is confirmed here.
@@ -1820,6 +1876,21 @@ export interface components {
             /** Ssn Last4 */
             ssn_last4: string | null;
             withholding: components["schemas"]["WithholdingOut"] | null;
+        };
+        /** QueueRow */
+        QueueRow: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Employee Name */
+            employee_name: string;
+            status: components["schemas"]["TimesheetStatus"] | null;
+            /** Timesheet Id */
+            timesheet_id: string | null;
+            /** Total Minutes */
+            total_minutes: number;
         };
         /** RevealIn */
         RevealIn: {
@@ -3557,6 +3628,26 @@ export interface operations {
             };
         };
     };
+    personal_hours_api_reports_my_hours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalHours"];
+                };
+            };
+        };
+    };
     team_hours_api_reports_team_hours_get: {
         parameters: {
             query?: {
@@ -3577,6 +3668,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HoursReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_queue_api_reports_timesheet_queue_get: {
+        parameters: {
+            query?: {
+                view?: "open" | "rejected" | "zero_hours";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueRow"][];
                 };
             };
             /** @description Validation Error */

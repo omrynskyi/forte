@@ -55,3 +55,19 @@ class HoursReport(ApiModel):
     group_by: Literal["employee", "day", "status"]
     total_minutes: int
     groups: list[HoursGroup]
+
+
+class PersonalHours(ApiModel):
+    period_id: uuid.UUID
+    start_date: date
+    end_date: date
+    entries: list[TimeEntryIn]
+    total_minutes: int
+
+
+class QueueRow(ApiModel):
+    employee_id: uuid.UUID
+    employee_name: str
+    timesheet_id: uuid.UUID | None
+    status: TimesheetStatus | None
+    total_minutes: int

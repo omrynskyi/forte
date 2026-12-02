@@ -34,7 +34,10 @@ from app.schemas.common import PayPeriodOut
 from app.schemas.timesheets import (
     HoursGroup,
     HoursReport,
+    PersonalHours,
+    QueueRow,
     ReviewIn,
+    TimeEntryIn,
     TimeEntryOut,
     TimesheetEntriesPut,
     TimesheetOut,
@@ -413,3 +416,79 @@ def team_hours(
         groups=groups,
         total_minutes=sum(g.minutes for g in groups),
     )
+
+
+@router.get("/reports/my-hours", response_model=PersonalHours)
+def personal_hours(actor: Actor = Depends(require_employee_self()), db: Session = Depends(get_db)):
+    employee, period = _my_period(db, actor)
+    entries = db.scalars(
+        scoped(select(TimeEntry), TimeEntry, actor)
+        .join(Timesheet, Timesheet.id == TimeEntry.timesheet_id)
+        .where(
+            Timesheet.company_id == actor.company_id,
+            Timesheet.employee_id == employee.id,
+            Timesheet.pay_period_id == period.id,
+        )
+        .order_by(TimeEntry.work_date)
+    ).all()
+    return PersonalHours(
+        period_id=period.id,
+        start_date=period.start_date,
+        end_date=period.end_date,
+        entries=[TimeEntryIn.model_validate(e) for e in entries],
+        total_minutes=sum(e.minutes for e in entries),
+    )
+
+
+@router.get("/reports/timesheet-queue", response_model=list[QueueRow])
+def review_queue(
+    view: Literal["open", "rejected", "zero_hours"] = "open",
+    actor: Actor = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    today = clock.today_pacific()
+    period = open_period(db, actor.company_id, today)
+    if period is None:
+        return []
+    sheet_rows = db.execute(
+        select(
+            Timesheet.employee_id,
+            Timesheet.id,
+            Timesheet.status,
+            func.coalesce(func.sum(TimeEntry.minutes), 0),
+        )
+        .outerjoin(
+            TimeEntry,
+            (TimeEntry.timesheet_id == Timesheet.id) & (TimeEntry.company_id == actor.company_id),
+        )
+        .where(Timesheet.company_id == actor.company_id, Timesheet.pay_period_id == period.id)
+        .group_by(Timesheet.id)
+    )
+    sheets = {emp: (sheet, status, total) for emp, sheet, status, total in sheet_rows}
+    employees = db.scalars(
+        scoped(select(Employee), Employee, actor)
+        .where(Employee.status == EmploymentStatus.ACTIVE, Employee.hire_date <= period.end_date)
+        .order_by(Employee.last_name, Employee.first_name, Employee.id)
+    )
+    result = []
+    for employee in employees:
+        comp = current_compensation(db, employee.id, today)
+        if comp is None or comp.pay_type != PayType.HOURLY:
+            continue
+        sheet, status, total = sheets.get(employee.id, (None, None, 0))
+        matches = {
+            "zero_hours": total == 0,
+            "rejected": status == TimesheetStatus.REJECTED,
+            "open": status == TimesheetStatus.OPEN and total > 0,
+        }
+        if matches[view]:
+            result.append(
+                QueueRow(
+                    employee_id=employee.id,
+                    employee_name=f"{employee.first_name} {employee.last_name}",
+                    timesheet_id=sheet,
+                    status=status,
+                    total_minutes=total,
+                )
+            )
+    return result
