@@ -13,9 +13,10 @@ import { rememberNext, safeNext } from "./redirect";
 
 const MAILPIT_URL = process.env.NEXT_PUBLIC_MAILPIT_URL ?? "http://localhost:8025";
 
-/** /login (Main.dc.html) and its "Check your email" state (Emp-SignIn.dc.html). Passkeys are cut (D3). */
+/** /login (Main.dc.html) and "Check your email" (Emp-SignIn.dc.html). D-12: ?next=/setup starts company signup with the same magic link. Passkeys are cut (D3). */
 export function LoginScreen() {
   const next = safeNext(useSearchParams().get("next"));
+  const companySetup = next === "/setup";
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
@@ -58,8 +59,12 @@ export function LoginScreen() {
     <AuthShell>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h1 className="text-title m-0">Sign in to Forté</h1>
-          <p className="m-0 text-base text-ink-soft">We&rsquo;ll email you a one-time link. There&rsquo;s no password to remember.</p>
+          <h1 className="text-title m-0">{companySetup ? "Set up your company" : "Sign in to Forté"}</h1>
+          <p className="m-0 text-base text-ink-soft">
+            {companySetup
+              ? "Start with your work email. We'll send a one-time link so you can set up your company."
+              : "We’ll email you a one-time link. There’s no password to remember."}
+          </p>
         </div>
 
         <form onSubmit={onSubmit} className="flex flex-col gap-6">
@@ -73,21 +78,21 @@ export function LoginScreen() {
             autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            hint="If that email has an account, we send a link. We say the same thing either way."
+            hint={companySetup ? "Use the email you'll manage payroll with." : "If that email has an account, we send a link. We say the same thing either way."}
             error={requestLink.isError ? apiErrorMessage(requestLink.error) : undefined}
           />
           <div>
             <Button loading={requestLink.isPending} type="submit" variant="primary" block disabled={requestLink.isPending || !email.trim()}>
-              Email me a sign-in link
+              {companySetup ? "Email me a setup link" : "Email me a sign-in link"}
             </Button>
           </div>
         </form>
 
         <div className="flex flex-col gap-1 border-t border-line pt-6">
           <p className="m-0 text-sm text-ink-soft">
-            New to Forté?{" "}
-            <Link href="/setup" className={LINK}>
-              Set up your company
+            {companySetup ? "Already use Forté?" : "New to Forté?"}{" "}
+            <Link href={companySetup ? "/login" : "/login?next=%2Fsetup"} className={LINK}>
+              {companySetup ? "Sign in" : "Set up your company"}
             </Link>
           </p>
           <p className="text-note m-0">Links work once and expire after 15 minutes. Sandbox: no real money moves.</p>
